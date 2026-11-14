@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Fullscreen button on the camera preview.** A button in the top-left corner of the desktop camera preview expands the video to fill the screen and hides the rest of the app. Click it again, or press Esc, to return. The video is letterboxed instead of cropped while fullscreen. This is desktop only; the WebUI camera has no fullscreen button yet.
+
 ### Changed
 
 - **Printer logic moved into ff-api.** FlashForgeUI no longer has its own printer backends, model tables, or status transformer. It uses the per-family backends of `@ghosttypes/ff-api`: one backend for the Adventurer 5M, 5M Pro and AD5X, one for the Creator 5 series, and one for the Adventurer 3, Adventurer 4 and other older printers. The library also supplies the printer capabilities and the status data. The desktop app and the WebUI both use this. On this branch the library is a local build that is not published yet.
