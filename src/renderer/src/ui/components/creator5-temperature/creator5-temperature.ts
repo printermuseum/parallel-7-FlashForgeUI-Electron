@@ -2,7 +2,7 @@
  * @fileoverview Creator 5 Temperature Card
  *
  * Unified, interactive temperature card for the Creator 5 / 5 Pro tool-changer:
- * the 4 tool heads (T0–T3), the heated bed, and the heated chamber — each with
+ * the 4 tool heads (T0–T3), the heated bed, and the heated chamber (Creator 5 Pro only) — each with
  * current/target readings and Set/Off controls.
  *
  * Replaces the generic `temperature-controls` + read-only `tool-temps` cards for
@@ -19,7 +19,7 @@ import { BaseComponent } from '../base/component.js';
 import type { ComponentUpdateData } from '../base/types.js';
 import './creator5-temperature.css';
 
-/** Firmware chamber ceiling. */
+/** Chamber temperature limit. The printer applies no limit itself, so this cap keeps targets safe. */
 const CHAMBER_MAX = 80;
 
 type HeaterTarget =

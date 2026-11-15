@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **Creator 5 chamber control.** The app showed chamber heating controls for the plain Creator 5. This printer has no chamber heater. It accepts the chamber command and does nothing. The controls now show only for the Creator 5 Pro.
+- **Creator 5 Pro filtration control.** The app showed filtration controls for the Creator 5 Pro. The printer ignores the filtration command and runs its chamber fans itself. The controls no longer show. The air quality (TVOC) reading stays.
+
 ## [1.0.5] - 2026-10-17
 
 This stable release contains all changes from 1.0.5-alpha.1 to 1.0.5-alpha.13. The CHANGELOG gives more detail about each alpha release.

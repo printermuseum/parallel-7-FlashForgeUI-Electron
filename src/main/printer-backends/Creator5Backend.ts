@@ -14,9 +14,11 @@
  *   and then maps per-tool materials at print-start via `POST /printGcode`. Material
  *   matching is ALWAYS used (even for a single-color file), mirroring the AD5X UX, so
  *   `useMatlStation` is always true.
- * - **Per-tool temperatures**: a 4-nozzle tool changer plus a heated chamber.
- * - **Camera** on both Creator 5 and Creator 5 Pro; **filtration / door sensor** on the
- *   Pro only.
+ * - **Per-tool temperatures**: a 4-nozzle tool changer, plus a heated chamber on the
+ *   Creator 5 Pro only (the plain Creator 5 has no chamber heater).
+ * - **Camera** on both Creator 5 and Creator 5 Pro; **door sensor** on the Pro only. Neither
+ *   model offers filtration control: the printer ignores the filtration command, and the
+ *   Pro runs its chamber fans itself.
  *
  * Key exports:
  * - Creator5Backend class: Backend for Creator 5 / Creator 5 Pro printers
@@ -57,7 +59,7 @@ export class Creator5Backend extends MaterialStationBackend {
 
   /**
    * Whether this specific printer is a Creator 5 Pro (vs a plain Creator 5).
-   * Drives the Pro-only capabilities: real door sensor and filtration/aux fan.
+   * Drives the Pro-only capabilities: real door sensor and chamber heating.
    */
   private isCreator5Pro(): boolean {
     return this.modelType === 'creator-5-pro';
@@ -67,8 +69,8 @@ export class Creator5Backend extends MaterialStationBackend {
    * Creator 5 base features: the shared material-station set, but HTTP-only — no raw
    * G-code passthrough and no legacy status path. The built-in camera is enabled at
    * runtime from the printer's reported `cameraStreamUrl`; LED / filtration are
-   * resolved from the product endpoint by {@link getBaseFeatures} (with a Pro
-   * filtration override).
+   * resolved from the product endpoint, which reports no filtration control on either
+   * Creator 5 model.
    */
   protected getChildBaseFeatures(): PrinterFeatureSet {
     const features = this.materialStationBaseFeatures();
@@ -93,29 +95,6 @@ export class Creator5Backend extends MaterialStationBackend {
   }
 
   /**
-   * Resolve full feature set, then apply Creator 5 Pro hardware overrides. The base
-   * derives filtration from the product endpoint, but the Creator 5 Pro under-reports
-   * its fan control states despite shipping with 5M-Pro-style filtration / aux fan, so
-   * force it on by model. The plain Creator 5 keeps the product-derived value.
-   */
-  protected getBaseFeatures(): PrinterFeatureSet {
-    const features = super.getBaseFeatures();
-
-    if (this.isCreator5Pro()) {
-      return {
-        ...features,
-        filtration: {
-          available: true,
-          controllable: true,
-          reason: 'Creator 5 Pro has built-in filtration / aux fan',
-        },
-      };
-    }
-
-    return features;
-  }
-
-  /**
    * Surface Creator 5-specific status fields (per-tool temps, chamber, door capability)
    * on top of the base status.
    */
@@ -127,12 +106,14 @@ export class Creator5Backend extends MaterialStationBackend {
       ...base,
       // Per-tool current/target temperatures (4 entries on the Creator 5 series).
       toolTemps: info?.ToolTemps ?? [],
-      // Chamber temperature (both Creator 5 and 5 Pro have a heated chamber).
+      // Chamber temperature. Only the Creator 5 Pro has a chamber heater and sensor.
       chamberTemp: info?.Chamber?.current ?? 0,
       chamberTargetTemp: info?.Chamber?.set ?? 0,
       // Capability flags for the renderer to gate UI.
       isCreator5Pro: this.isCreator5Pro(),
-      hasChamberControl: true, // Creator 5 / 5 Pro always have a heated chamber (firmware-confirmed)
+      // The plain Creator 5 has no chamber heater: it accepts the chamber command and
+      // does nothing, so chamber control is shown on the Creator 5 Pro only.
+      hasChamberControl: this.isCreator5Pro(),
       hasDoorSensor: info?.HasDoorSensor ?? this.isCreator5Pro(),
     };
   }
