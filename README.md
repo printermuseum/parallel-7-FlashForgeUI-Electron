@@ -21,7 +21,7 @@
 | --- | --- |
 | **[Download Stable](https://github.com/Parallel-7/FlashForgeUI-Electron/releases/latest)** | Recommended for most users |
 | **[Download Latest Alpha](https://github.com/Parallel-7/FlashForgeUI-Electron/releases)** | Newest features, may be rough around the edges |
-| **[User Guide & Wiki](https://github.com/Parallel-7/FlashForgeUI-Electron/wiki)** | Setup, pairing, and feature walkthroughs |
+| **[User Guide & Wiki](https://gitlab.com/parallel-7/FlashForgeUI-Electron/-/wikis/home)** | Setup, pairing, and feature walkthroughs |
 
 </div>
 
@@ -57,18 +57,18 @@ FlashForgeUI connects directly to your FlashForge printer over your local networ
 | **Live Monitoring** | Real-time status, temperatures, progress, layer count, and ETA &mdash; updated every few seconds |
 | **Full Print Control** | Start, pause, resume, and cancel jobs • upload `.gcode` / `.gx` / `.3mf` files from the desktop or any browser • browse recent and local jobs with thumbnail previews |
 | **Material Station** | 4-slot material station support for the AD5X and Creator 5 series • set slot material and color • tool-to-slot matching with color mismatch warnings when starting multi-material jobs |
-| **[Camera Streaming](https://github.com/Parallel-7/FlashForgeUI-Electron/wiki/4.-Custom-Camera-Setup)** | Auto-detected OEM cameras plus custom RTSP/HTTP sources • watch from multiple devices at once |
-| **[Multi-Printer Management](https://github.com/Parallel-7/FlashForgeUI-Electron/wiki/2.-Connecting-to-Multiple-Printers)** | Connect to several printers concurrently • tabbed desktop UI and dropdown WebUI selector • independent per-printer settings |
-| **[Remote Access (WebUI)](https://github.com/Parallel-7/FlashForgeUI-Electron/wiki/3.-WebUI-Setup)** | Password-protected, mobile-friendly web interface with full feature parity to the desktop app |
-| **[Headless Mode](https://github.com/Parallel-7/FlashForgeUI-Electron/wiki/Headless-Mode)** | Run as a server with no desktop UI &mdash; ideal for a Raspberry Pi or always-on machine |
-| **[Spoolman Integration](https://github.com/Parallel-7/FlashForgeUI-Electron/wiki/5.-Spoolman-Integration)** | Track filament usage automatically • assign a spool per printer, or pick a spool per slot for each job on material-station printers |
-| **[Notifications](https://github.com/Parallel-7/FlashForgeUI-Electron/wiki/Notifications)** | Desktop and Discord alerts for print completion, cooldown, and more |
+| **[Camera Streaming](https://gitlab.com/parallel-7/FlashForgeUI-Electron/-/wikis/4.-Custom-Camera-Setup)** | Auto-detected OEM cameras plus custom RTSP/HTTP sources • watch from multiple devices at once |
+| **[Multi-Printer Management](https://gitlab.com/parallel-7/FlashForgeUI-Electron/-/wikis/2.-Connecting-to-Multiple-Printers)** | Connect to several printers concurrently • tabbed desktop UI and dropdown WebUI selector • independent per-printer settings |
+| **[Remote Access (WebUI)](https://gitlab.com/parallel-7/FlashForgeUI-Electron/-/wikis/3.-WebUI-Setup)** | Password-protected, mobile-friendly web interface with full feature parity to the desktop app |
+| **[Headless Mode](https://gitlab.com/parallel-7/FlashForgeUI-Electron/-/wikis/Headless-Mode)** | Run as a server with no desktop UI &mdash; ideal for a Raspberry Pi or always-on machine |
+| **[Spoolman Integration](https://gitlab.com/parallel-7/FlashForgeUI-Electron/-/wikis/5.-Spoolman-Integration)** | Track filament usage automatically • assign a spool per printer, or pick a spool per slot for each job on material-station printers |
+| **[Notifications](https://gitlab.com/parallel-7/FlashForgeUI-Electron/-/wikis/Notifications)** | Desktop and Discord alerts for print completion, cooldown, and more |
 | **Hardware Controls** | Temperature, LED, and filtration control • axis homing • clear platform • direct command terminal |
 | **Printer File Manager** | Browse, rename, and delete files stored on the printer and on USB, with thumbnail previews &mdash; desktop and WebUI • 5M / 5M Pro / AD5X, requires SSH access via [FlashForge-EasySSH](https://github.com/Parallel-7/FlashForge-EasySSH) |
 | **Calibration Assistant** | Read and analyze on-printer calibration data to help diagnose print quality &mdash; same models and SSH requirement as the file manager |
 | **Remote Reboot** | Restart the printer from the app or a browser and reconnect automatically once it is back &mdash; same models and SSH requirement as the file manager |
 | **Start with System** | Optionally launch at login on Windows, macOS, and Linux &mdash; start minimized, minimize to the tray, and let prints run unattended |
-| **[Customizable UI](https://github.com/Parallel-7/FlashForgeUI-Electron/wiki/Customizing-the-Desktop-UI)** | Drag-and-drop layouts, light/dark themes, and custom color palettes on both desktop and WebUI |
+| **[Customizable UI](https://gitlab.com/parallel-7/FlashForgeUI-Electron/-/wikis/Customizing-the-Desktop-UI)** | Drag-and-drop layouts, light/dark themes, and custom color palettes on both desktop and WebUI |
 
 </div>
 
@@ -86,7 +86,7 @@ FlashForgeUI connects directly to your FlashForge printer over your local networ
 | **Adventurer 3 / 4** | Full | No | Legacy API |
 | **Older Models** | Legacy Mode | No | Untested, basic control |
 
-**Newer printers (5M series and up) require LAN-only mode and a one-time pairing code &mdash; see [Pairing Your Printer](https://github.com/Parallel-7/FlashForgeUI-Electron/wiki/1.-Pairing-your-printer).**
+**Newer printers (5M series and up) require LAN-only mode and a one-time pairing code &mdash; see [Pairing Your Printer](https://gitlab.com/parallel-7/FlashForgeUI-Electron/-/wikis/1.-Pairing-your-printer).**
 
 The SSH-based tools (file manager, calibration assistant, remote reboot) currently support the Adventurer 5M / 5M Pro / AD5X only. The Creator 5 series does not accept raw G-code commands such as axis homing.
 
@@ -99,11 +99,11 @@ The SSH-based tools (file manager, calibration assistant, remote reboot) current
 | Step | Instructions |
 | --- | --- |
 | **1. Download** | Grab the [latest release](https://github.com/Parallel-7/FlashForgeUI-Electron/releases/latest) for your platform |
-| **2. Install** | **Windows:** run the `.exe` installer<br>**macOS:** open the `.dmg` and drag to Applications<br>**Linux:** install the `.deb` or `.rpm`, or run the `.AppImage` directly &mdash; on Ubuntu 24.04+ prefer the `.deb`, see [Linux Notes](https://github.com/Parallel-7/FlashForgeUI-Electron/wiki/Auto-Start#sandbox--apparmor-on-ubuntu-2404) |
-| **3. Connect** | Launch the app, use auto-discovery or enter your printer's IP, and add the [pairing code](https://github.com/Parallel-7/FlashForgeUI-Electron/wiki/1.-Pairing-your-printer) if prompted |
-| **4. Configure** | Optional: set up [remote access](https://github.com/Parallel-7/FlashForgeUI-Electron/wiki/3.-WebUI-Setup), [Discord alerts](https://github.com/Parallel-7/FlashForgeUI-Electron/wiki/Notifications), [Spoolman](https://github.com/Parallel-7/FlashForgeUI-Electron/wiki/5.-Spoolman-Integration), and [custom cameras](https://github.com/Parallel-7/FlashForgeUI-Electron/wiki/4.-Custom-Camera-Setup) |
+| **2. Install** | **Windows:** run the `.exe` installer<br>**macOS:** open the `.dmg` and drag to Applications<br>**Linux:** install the `.deb` or `.rpm`, or run the `.AppImage` directly &mdash; on Ubuntu 24.04+ prefer the `.deb`, see [Linux Notes](https://gitlab.com/parallel-7/FlashForgeUI-Electron/-/wikis/Auto-Start#sandbox--apparmor-on-ubuntu-2404) |
+| **3. Connect** | Launch the app, use auto-discovery or enter your printer's IP, and add the [pairing code](https://gitlab.com/parallel-7/FlashForgeUI-Electron/-/wikis/1.-Pairing-your-printer) if prompted |
+| **4. Configure** | Optional: set up [remote access](https://gitlab.com/parallel-7/FlashForgeUI-Electron/-/wikis/3.-WebUI-Setup), [Discord alerts](https://gitlab.com/parallel-7/FlashForgeUI-Electron/-/wikis/Notifications), [Spoolman](https://gitlab.com/parallel-7/FlashForgeUI-Electron/-/wikis/5.-Spoolman-Integration), and [custom cameras](https://gitlab.com/parallel-7/FlashForgeUI-Electron/-/wikis/4.-Custom-Camera-Setup) |
 
-Full setup walkthroughs and troubleshooting live in the **[Wiki](https://github.com/Parallel-7/FlashForgeUI-Electron/wiki)**.
+Full setup walkthroughs and troubleshooting live in the **[Wiki](https://gitlab.com/parallel-7/FlashForgeUI-Electron/-/wikis/home)**.
 
 </div>
 
