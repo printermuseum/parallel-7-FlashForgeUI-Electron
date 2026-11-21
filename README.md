@@ -13,6 +13,10 @@
 
 **Monitor and control your printer from your desktop or any device on your network &mdash; with more features than any official FlashForge software, completely free.**
 
+## 📖 [User Guide & Wiki &rarr;](https://gitlab.com/parallel-7/FlashForgeUI-Electron/-/wikis/home)
+
+Setup, printer pairing, camera configuration, and walkthroughs of every feature.
+
 </div>
 
 <div align="center">
