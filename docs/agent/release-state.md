@@ -17,6 +17,7 @@ Volatile snapshot — update at every release or branch milestone. Last updated:
 - **Pending dependency bumps:** `@ghosttypes/ff-api` 2.1.0 and
   `@parallel-7/slicer-meta` 1.5.3 (releases ship 2.0.3 / 1.5.0).
 - **Held for 1.0.7-alpha:** GitLab MR !1 (camera fullscreen toggle, by llevity).
+- **To fix in 1.0.7:** the About dialog "User Guide & Docs" button opens the repo `docs/` folder (developer docs). Point it to the wiki: `https://gitlab.com/parallel-7/FlashForgeUI-Electron/-/wikis/home` (`ABOUT_DIALOG_LINKS` in `src/main/ipc/handlers/dialog-handlers.ts`). Found in 1.0.6 testing.
 
 ## Planned for the 1.0.7 cycle
 
