@@ -4,7 +4,7 @@
  * Handles update lifecycle visualization, platform-aware actions, and IPC communication:
  * - Renders version comparison and release notes
  * - Drives download / install workflows for Windows and macOS
- * - Opens GitHub releases for Linux users
+ * - Opens GitLab releases for Linux users
  * - Tracks download progress and error states in real time
  */
 
@@ -330,7 +330,7 @@ class UpdateDialogController {
       win32: '',
       darwin:
         'After downloading, the ZIP file will be shown in Finder. Extract it and drag FlashForgeUI to the Applications folder.',
-      linux: 'Updates on Linux require manual installation from GitHub Releases.',
+      linux: 'Updates on Linux require manual installation from GitLab Releases.',
       aix: '',
       android: '',
       freebsd: '',

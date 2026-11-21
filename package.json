@@ -1,9 +1,17 @@
 {
   "name": "FlashForgeUI",
   "productName": "FlashForgeUI",
-  "version": "1.0.6-alpha.1",
+  "version": "1.0.6",
   "packageManager": "pnpm@10.23.0",
   "description": "Monitoring and Control software for FlashForge printers",
+  "homepage": "https://gitlab.com/parallel-7/FlashForgeUI-Electron",
+  "repository": {
+    "type": "git",
+    "url": "https://gitlab.com/parallel-7/FlashForgeUI-Electron.git"
+  },
+  "bugs": {
+    "url": "https://gitlab.com/parallel-7/FlashForgeUI-Electron/-/issues"
+  },
   "main": "out/main/index.js",
   "scripts": {
     "postinstall": "node scripts/download-go2rtc.cjs",

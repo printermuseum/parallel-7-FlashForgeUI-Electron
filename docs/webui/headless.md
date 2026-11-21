@@ -12,7 +12,7 @@ Run the app as a WebUI server with no desktop window.
   polling/camera proxies, sets up graceful shutdown.
 - `DEFAULT_CONFIG.WebUIPort` is **3000**. Any mention of 3001 is legacy.
 - User-facing docs: the
-  [Headless Mode](https://github.com/Parallel-7/FlashForgeUI-Electron/wiki/Headless-Mode)
+  [Headless Mode](https://gitlab.com/parallel-7/FlashForgeUI-Electron/-/wikis/Headless-Mode)
   wiki page — update it whenever CLI or defaults change.
 
 ## Initialization order

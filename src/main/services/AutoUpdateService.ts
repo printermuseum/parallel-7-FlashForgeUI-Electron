@@ -2,7 +2,7 @@
  * @fileoverview Auto update service orchestrating electron-updater across platforms.
  *
  * Provides centralized state management and IPC-friendly events for application updates:
- * - Configures electron-updater for GitHub-based release channels
+ * - Configures electron-updater for the GitLab-hosted update feed (stable/alpha channels)
  * - Manages stable/alpha channel switching with downgrade control
  * - Handles update lifecycle states (checking, available, downloading, downloaded, error)
  * - Tracks download progress and exposes current status snapshots
@@ -307,7 +307,7 @@ class AutoUpdateService extends EventEmitter {
    * Open release page for manual installation.
    */
   public openReleasePage(): void {
-    void shell.openExternal('https://github.com/Parallel-7/FlashForgeUI-Electron/releases');
+    void shell.openExternal('https://gitlab.com/parallel-7/FlashForgeUI-Electron/-/releases');
   }
 
   /**

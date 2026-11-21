@@ -82,23 +82,23 @@ interface AboutDialogInfo {
 const ABOUT_DIALOG_LINKS: readonly AboutDialogLink[] = [
   {
     id: 'developer',
-    label: 'GhostTypes on GitHub',
+    label: 'GhostTypes on GitLab',
     description: 'Follow the developer behind FlashForgeUI',
-    url: 'https://github.com/GhostTypes',
-    icon: 'github',
+    url: 'https://gitlab.com/GhostTypes',
+    icon: 'gitlab',
   },
   {
     id: 'project',
     label: 'FlashForgeUI Repository',
-    description: 'View the source code and contribute on GitHub',
-    url: 'https://github.com/Parallel-7/FlashForgeUI-Electron',
+    description: 'View the source code and contribute on GitLab',
+    url: 'https://gitlab.com/parallel-7/FlashForgeUI-Electron',
     icon: 'code-2',
   },
   {
     id: 'docs',
     label: 'User Guide & Docs',
     description: 'Read setup instructions and feature documentation',
-    url: 'https://github.com/Parallel-7/FlashForgeUI-Electron/tree/main/docs',
+    url: 'https://gitlab.com/parallel-7/FlashForgeUI-Electron/-/tree/main/docs',
     icon: 'book-open',
   },
 ] as const;

@@ -32,9 +32,9 @@ How AI agents are expected to work in this repo.
 
 ## Branches & releases
 
-- `alpha` is the working branch; stable releases flow `alpha` → `main` via PR.
+- `alpha` is the working branch; stable releases flow `alpha` → `main` (merge on GitLab).
   Tiny urgent fixes may land directly on `main` and get backported to `alpha`.
-- Pre-releases are GitHub Releases on `alpha`; stable notes come from the
+- Pre-releases are GitLab Releases on `alpha` (built by hand, see release-state.md); stable notes come from the
   CHANGELOG section in ASD-STE100 style.
 - Current release state: [release-state.md](release-state.md).
 

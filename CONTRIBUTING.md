@@ -5,7 +5,7 @@ organized, how to set up a development environment, the standards we hold code t
 how changes travel from a pull request to a stable release.
 
 If you are reporting a bug or requesting a feature rather than writing code, please
-[open an issue](https://github.com/Parallel-7/FlashForgeUI-Electron/issues). Include your
+[open an issue](https://gitlab.com/parallel-7/FlashForgeUI-Electron/-/issues). Include your
 printer model, firmware version, operating system, and FlashForgeUI version.
 
 ---
@@ -74,7 +74,7 @@ printer libraries, installs from the public npm registry. You don't need a token
 ### Getting the code
 
 ```bash
-git clone https://github.com/Parallel-7/FlashForgeUI-Electron.git
+git clone https://gitlab.com/parallel-7/FlashForgeUI-Electron.git
 cd FlashForgeUI-Electron
 git checkout alpha
 git checkout -b feature/my-change
@@ -101,7 +101,7 @@ If you fork the repository, keep your fork's `alpha` up to date with
 | `pnpm docs:check` | Lists source files missing an `@fileoverview` header (needs Go) |
 
 To run the app without its desktop window (the WebUI server only), see the
-[Headless Mode](https://github.com/Parallel-7/FlashForgeUI-Electron/wiki/Headless-Mode)
+[Headless Mode](https://gitlab.com/parallel-7/FlashForgeUI-Electron/-/wikis/Headless-Mode)
 wiki page.
 
 ---
@@ -138,14 +138,14 @@ and `docs/architecture/overview.md`.
   polling, and camera stack. Avoid branching on headless mode unless there is no other way.
 - **WebUI parity.** User-facing features should work in the WebUI as well as the desktop
   app where that makes sense. The WebUI code is shared with the standalone
-  [FlashForgeWebUI](https://github.com/Parallel-7/FlashForgeWebUI) project, so mention in
+  [FlashForgeWebUI](https://gitlab.com/parallel-7/FlashForgeWebUI) project, so mention in
   your PR if a change should be ported there too.
 - **Gate features on printer capabilities, not on printer names.** The printer name is
   user-editable. Use the backend's feature flags and the model detected at connect time.
 - **Keep both preloads in sync.** If you add IPC channels that pop-out component dialogs
   need, add them to the component-dialog preload as well as the main preload.
 - **Printer protocol bugs belong upstream.** If the bug is in how the printer API is
-  spoken, fix it in [`ff-5mp-api-ts`](https://github.com/GhostTypes/ff-5mp-api-ts)
+  spoken, fix it in [`ff-5mp-api-ts`](https://gitlab.com/GhostTypes/ff-5mp-api-ts)
   (`@ghosttypes/ff-api`), then bump the dependency here. Don't patch around the library.
 
 ---
@@ -160,7 +160,7 @@ explains what each suite actually proves and where the known gaps are.
 - **Desktop E2E, emulator track (`pnpm test:e2e:electron:emulator`):** drives the real
   app against emulated printers (Adventurer 5M Pro, AD5X, Creator 5, Creator 5 Pro) with
   no hardware needed. It expects a checkout of
-  [`flashforge-emulator-v2`](https://github.com/GhostTypes/flashforge-emulator-v2) next to
+  [`flashforge-emulator-v2`](https://gitlab.com/GhostTypes/flashforge-emulator-v2) next to
   this repository. If yours is elsewhere, set `FF_EMULATOR_ROOT` to its path. CI runs
   this track on every push and PR.
 - **Desktop E2E, hardware track (`pnpm test:e2e:electron:hardware`):** the same specs
@@ -205,41 +205,48 @@ Keep PRs focused: one feature or fix per PR is much easier to review than a bund
 
 ## Releasing (maintainers)
 
-Releases are built by the **Build and Release Electron App** workflow
-(`.github/workflows/release.yml`). It runs on `workflow_dispatch`, builds Windows,
-macOS, and Linux, tags `v<version>`, and publishes a GitHub Release with the updater
-manifests. The update channel is derived from the version: `X.Y.Z-alpha.N` publishes to
-the `alpha` channel, and a bare `X.Y.Z` publishes to `latest`.
+Since 1.0.6, releases are published on GitLab, and the app updates from GitLab. The
+GitHub repository is frozen, and the old `.github/workflows/release.yml` workflow is no
+longer used.
+
+Releases are built by hand: Windows on a Windows machine, and Linux and macOS in WSL
+(Ubuntu). The macOS apps are signed ad-hoc with `rcodesign` and zipped again with their
+symlinks kept, because electron-builder cannot sign on Linux and its Linux-built mac zip
+loses the symlinks. The artifacts go to two places on GitLab:
+
+- **The update feed:** the generic package `flashforgeui`, version `updates`. It holds
+  the channel files of both channels and the installers they point to. The app reads
+  this feed (see `publish` in `electron-builder-config.cjs`).
+- **A GitLab Release** for the tag `v<version>`, with download links for users.
+
+The update channel is derived from the version: `X.Y.Z-alpha.N` publishes to the `alpha`
+channel (`alpha*.yml`), and a bare `X.Y.Z` publishes to `latest` (`latest*.yml`).
 
 The release notes are taken from the `CHANGELOG.md` section whose heading matches the
-version exactly: `## [<version>] - <YYYY-MM-DD>`. Without that section, the release gets
-only a bare link.
+version exactly: `## [<version>] - <YYYY-MM-DD>`.
+
+The exact build and upload commands are in
+[docs/agent/release-state.md](docs/agent/release-state.md).
 
 ### Alpha release
 
-1. On `alpha`, bump `version` in `package.json` (e.g. `1.0.6-alpha.1` → `1.0.6-alpha.2`).
-2. Move the `## [Unreleased]` notes into a new `## [1.0.6-alpha.2] - <date>` section,
+1. On `alpha`, bump `version` in `package.json` (e.g. `1.0.7-alpha.1` → `1.0.7-alpha.2`).
+2. Move the `## [Unreleased]` notes into a new `## [1.0.7-alpha.2] - <date>` section,
    and leave an empty `## [Unreleased]` above it.
-3. Commit and push to `alpha`.
-4. Dispatch the workflow on `alpha` with `prerelease: true`:
-   `gh workflow run release.yml --ref alpha -f version=1.0.6-alpha.2 -f prerelease=true`
+3. Commit and push to `alpha`, and tag `v<version>`.
+4. Build, upload to the update feed, and create the GitLab Release.
 
 ### Stable release
 
-1. On `alpha`, set `version` to the stable number (`1.0.6-alpha.N` → `1.0.6`). Add a
-   `## [1.0.6] - <date>` section that sums up the whole alpha cycle, and make sure the
+1. On `alpha`, set `version` to the stable number (`1.0.7-alpha.N` → `1.0.7`). Add a
+   `## [1.0.7] - <date>` section that sums up the whole alpha cycle, and make sure the
    README is current.
-2. Make sure `alpha` contains everything on `main` (merge `main` into `alpha` if needed),
-   so the release PR has no conflicts.
-3. Open a PR from `alpha` into `main`, let CI pass, and merge it.
+2. Make sure `alpha` contains everything on `main` (merge `main` into `alpha` if needed).
+3. Merge `alpha` into `main`, and tag `v<version>`.
 4. Live-test the build on real printers.
-5. Dispatch the workflow on `main` with `prerelease: false`:
-   `gh workflow run release.yml --ref main -f version=1.0.6 -f prerelease=false`
+5. Build, upload to the update feed, and create the GitLab Release.
 6. Sync `main` back into `alpha`. Then bump `alpha` to the next patch alpha
-   (`1.0.7-alpha.1`) with a fresh `## [Unreleased]` section.
-
-Don't pre-create a draft GitHub Release for the tag. The workflow publishes an existing
-draft and keeps the draft's body instead of the generated notes.
+   (`1.0.8-alpha.1`) with a fresh `## [Unreleased]` section.
 
 ---
 

@@ -106,11 +106,17 @@ module.exports = {
   // - Stable releases (1.0.3): generates latest.yml, latest-mac.yml, latest-linux.yml
   // - Alpha releases (1.0.3-alpha.2): generates alpha.yml, alpha-mac.yml, alpha-linux.yml
   // This allows electron-updater to correctly separate update channels
+  //
+  // Updates come from one fixed folder in the GitLab generic package registry
+  // (package "flashforgeui", version "updates") that holds the channel files of both
+  // channels plus the installers they point to. The URL uses the numeric project ID,
+  // so it keeps working if the GitLab group or project is renamed or moved.
+  // GitLab's built-in provider is not used: it only reads the latest release, which
+  // breaks the alpha channel. Release upload steps: docs/agent/release-state.md.
   publish: [
     {
-      provider: 'github',
-      owner: 'Parallel-7',
-      repo: 'FlashForgeUI-Electron',
+      provider: 'generic',
+      url: 'https://gitlab.com/api/v4/projects/89192765/packages/generic/flashforgeui/updates',
       // Channel determines the yml filename (alpha.yml vs latest.yml)
       // null/undefined uses default "latest" channel
       ...(channel && { channel: channel }),

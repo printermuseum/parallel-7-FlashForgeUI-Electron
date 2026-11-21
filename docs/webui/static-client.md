@@ -1,7 +1,7 @@
 # WebUI Static Client
 
 `src/main/webui/static/` — the browser client, shared with the standalone
-[FlashForgeWebUI](https://github.com/Parallel-7/FlashForgeWebUI) repo. Mirrors the
+[FlashForgeWebUI](https://gitlab.com/parallel-7/FlashForgeWebUI) repo. Mirrors the
 desktop component model.
 
 ## Core

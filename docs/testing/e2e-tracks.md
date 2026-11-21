@@ -14,7 +14,7 @@ reports a skip reason via `describeTrackSkipReason()` instead of silently passin
 ## Emulator track
 
 Four models from
-[flashforge-emulator-v2](https://github.com/GhostTypes/flashforge-emulator-v2),
+[flashforge-emulator-v2](https://gitlab.com/GhostTypes/flashforge-emulator-v2),
 one instance per printer describe block; check code `123`; `simulationMode: 'manual'`
 (nothing advances on its own):
 

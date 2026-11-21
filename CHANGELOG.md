@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.6] - 2026-11-21
+
+### 📦 FlashForgeUI has moved to GitLab
+
+FlashForgeUI is now at **https://gitlab.com/parallel-7/FlashForgeUI-Electron**.
+
+- **Updates come from GitLab now.** You do not have to do anything. After you install 1.0.6, the app gets all its updates from GitLab. The stable and alpha channels operate as before.
+- **1.0.6 is the last release on GitHub.** The GitHub repository does not get updates. Download new versions from [GitLab Releases](https://gitlab.com/parallel-7/FlashForgeUI-Electron/-/releases).
+- **Report issues and read the wiki on GitLab:** [Issues](https://gitlab.com/parallel-7/FlashForgeUI-Electron/-/issues) · [Wiki](https://gitlab.com/parallel-7/FlashForgeUI-Electron/-/wikis/home).
+- **macOS:** the download is a `.zip` file. Open it, then drag FlashForgeUI to the Applications folder. There is no `.dmg` file for this release. The in-app update on macOS also uses the `.zip` file, as before.
+- **Linux:** the update notice now opens GitLab Releases. Install updates manually, as before.
+
 ### Fixed
 
 - **Creator 5 chamber control.** The app showed chamber heating controls for the plain Creator 5. This printer has no chamber heater. It accepts the chamber command and does nothing. The controls now show only for the Creator 5 Pro.

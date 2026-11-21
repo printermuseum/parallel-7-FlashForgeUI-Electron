@@ -46,8 +46,8 @@ Correct flow:
 
    b. **README.md**:
       - Update download links for both alpha and stable releases
-      - Alpha link pattern: `https://github.com/GhostTypes/FlashForgeUI-Electron/releases/download/v{VERSION}/FlashForgeUI-Setup-{VERSION}.exe`
-      - Stable link pattern: `https://github.com/GhostTypes/FlashForgeUI-Electron/releases/latest/download/FlashForgeUI-Setup-{STABLE_VERSION}.exe`
+      - Alpha link pattern: `https://gitlab.com/parallel-7/FlashForgeUI-Electron/-/releases` (alpha builds are listed there)
+      - Stable link pattern: `https://gitlab.com/parallel-7/FlashForgeUI-Electron/-/releases/permalink/latest`
       - When bumping alpha: update alpha link only
       - When releasing stable: update both alpha link (to next alpha) AND stable link
 

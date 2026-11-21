@@ -1,7 +1,7 @@
 # SSH / SFTP: File Manager and Calibration Assistant
 
 Both features run over root SSH/SFTP on the printer, provisioned by the sibling
-**[FlashForge-EasySSH](https://github.com/Parallel-7/FlashForge-EasySSH)** USB tool.
+**[FlashForge-EasySSH](https://gitlab.com/parallel-7/FlashForge-EasySSH)** USB tool.
 Credentials resolve from ONE centralized store — never per-feature.
 
 ## SSHSettingsService (`src/main/services/SSHSettingsService.ts`)

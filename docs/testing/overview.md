@@ -46,7 +46,7 @@ terminal; `describeHeadlessSkipReason()` skips with an explanation.
 
 ## CI pipeline
 
-`.github/workflows/ci.yml`, on push/PR to `main` + `alpha`:
+`.github/workflows/ci.yml`, on push/PR to `main` + `alpha`. **Not running since the move to GitLab (2026-11);** run these gates locally until GitLab CI is set up:
 
 1. **`verify`** — type-check → lint → build → `pnpm test`
 2. **`e2e-emulator`** (needs verify) — Electron emulator track + browser suite under
