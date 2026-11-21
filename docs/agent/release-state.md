@@ -5,7 +5,7 @@ Volatile snapshot — update at every release or branch milestone. Last updated:
 
 ## Current
 
-- **Stable: 1.0.6** — the **GitLab bridge release**. Its only user-facing changes are
+- **Stable: 1.0.6** (2026-11-21, tag `v1.0.6` @ `b0a8363`) — the **GitLab bridge release**. Its only user-facing changes are
   the Creator 5 chamber/filtration fixes and the move to GitLab: the app now updates
   from the GitLab update feed (below) instead of GitHub Releases. 1.0.6 was also
   published once on GitHub, so existing ≤1.0.5 installs (stable and alpha channel)
@@ -13,7 +13,7 @@ Volatile snapshot — update at every release or branch milestone. Last updated:
   GitHub repo** — installs that skip 1.0.6 still check it. Archiving is fine.
 - **Previous stable: 1.0.5** (2026-10-17; re-released 2026-10-21 with ad-hoc-signed
   macOS builds).
-- **`alpha`:** bump to `1.0.7-alpha.1` after 1.0.6 (lessons §22).
+- **`alpha`: 1.0.7-alpha.1** (version bumped, unreleased).
 - **Pending dependency bumps:** `@ghosttypes/ff-api` 2.1.0 and
   `@parallel-7/slicer-meta` 1.5.3 (releases ship 2.0.3 / 1.5.0).
 - **Held for 1.0.7-alpha:** GitLab MR !1 (camera fullscreen toggle, by llevity).
@@ -66,15 +66,29 @@ No DMG: it needs macOS `hdiutil`. electron-updater only uses the zip on macOS
 
 **Update feed.** The app reads the generic package
 `https://gitlab.com/api/v4/projects/89192765/packages/generic/flashforgeui/updates/`
-(`publish` in `electron-builder-config.cjs`). It holds `latest*.yml`, `alpha*.yml`, and
-the installers and blockmaps that they name. Downloads are anonymous, and Range
-requests work, so Windows differential updates work. When you upload a new channel
-file, first delete the old file with the same name. GitLab keeps duplicate file names
-in one package version.
+(`publish` in `electron-builder-config.cjs`). It holds all `latest*.yml` and
+`alpha*.yml` files, plus only the files that the updater downloads: the Windows
+installer and the two mac zips, each with its `.blockmap`. Linux does not download
+updates (it only shows a notice), so the Linux packages go only to the release
+package. Downloads are anonymous, and Range requests work, so Windows differential
+updates work.
+
+- Upload the binaries first and the `.yml` files last, so the feed never names a
+  missing file.
+- Before you upload a channel file, delete the old file with the same name. GitLab
+  keeps duplicate file names in one package version
+  (`DELETE /projects/89192765/packages/<package_id>/package_files/<file_id>`).
+- Keep the previous version's `.blockmap` files in the feed. Differential download
+  finds the old blockmap by replacing the version in the file name. You can delete
+  older installers.
 
 **Stable releases and the alpha channel.** For a stable release, also upload copies of
 the `latest*.yml` files as `alpha*.yml`, so alpha-channel installs move to the stable
 build.
 
-**GitLab Release.** Create the release for tag `v<version>` with the notes from the
-CHANGELOG section, and link the installers in the package registry.
+**Release package and GitLab Release.** Upload every artifact plus `SHA256SUMS.txt` to
+the generic package `releases`, version `v<version>`. Then create the GitLab Release
+for tag `v<version>` with the notes from the CHANGELOG section and a link to each
+file (`link_type: package`, `direct_asset_path: /<file>`). Uploads use
+`glab api -X PUT projects/89192765/packages/generic/<name>/<version>/<file> --input <file>`.
+Check each upload against the `file_sha256` value from the package_files API.
