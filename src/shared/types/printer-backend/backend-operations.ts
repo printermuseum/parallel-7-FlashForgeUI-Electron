@@ -2,54 +2,23 @@
  * @fileoverview Printer backend operation type definitions and command interfaces.
  *
  * Provides comprehensive TypeScript types for printer backend operations including job management,
- * G-code execution, status monitoring, and feature capabilities. Defines initialization options,
+ * G-code execution, status monitoring, and feature capabilities. Defines
  * command results, and backend events for all supported printer models (AD5X, 5M, 5M Pro, generic legacy).
  * Includes model-specific job information types with rich metadata for AD5X and basic info for other models.
  *
  * Key exports:
- * - BackendInitOptions: Backend initialization configuration
+ * - PrinterModelType: the ff-api model ID (re-export)
  * - JobStartParams/JobStartResult: Job control operations using fileName (not jobId)
  * - AD5XJobInfo/BasicJobInfo: Model-specific job metadata structures
  * - BackendCapabilities: Feature and API client availability
  * - BackendEvent: Event system for backend state changes
  */
 
-// src/types/printer-backend/backend-operations.ts
-// Type definitions for backend operations, commands, and results
-// MAJOR REWRITE: Fixed to match actual API behavior - no more fake jobId concept
+import type { FFGcodeToolData } from '@ghosttypes/ff-api';
+import type { PrinterModelType } from '../printer.js';
+import type { MaterialStationStatus, PrinterFeatureSet } from './printer-features.js';
 
-import { FFGcodeToolData, FiveMClient, FlashForgeClient } from '@ghosttypes/ff-api';
-import { MaterialStationStatus, PrinterFeatureSet } from './printer-features.js';
-
-/**
- * Printer model types supported by the backend system
- */
-export type PrinterModelType =
-  | 'generic-legacy'
-  | 'adventurer-5m'
-  | 'adventurer-5m-pro'
-  | 'ad5x'
-  | 'creator-5'
-  | 'creator-5-pro';
-
-/**
- * Backend initialization options
- */
-export interface BackendInitOptions {
-  readonly printerModel: PrinterModelType;
-  readonly primaryClient: FiveMClient | FlashForgeClient;
-  readonly secondaryClient?: FlashForgeClient; // For dual API scenarios
-  readonly printerDetails: {
-    readonly name: string;
-    readonly ipAddress: string;
-    readonly serialNumber: string;
-    readonly typeName: string;
-    readonly customCameraEnabled?: boolean;
-    readonly customCameraUrl?: string;
-    readonly customLedsEnabled?: boolean;
-    readonly forceLegacyMode?: boolean;
-  };
-}
+export type { PrinterModelType };
 
 /**
  * Command execution result
@@ -68,23 +37,6 @@ export interface GCodeCommandResult extends CommandResult {
   readonly command: string;
   readonly response?: string;
   readonly executionTime: number;
-}
-
-/**
- * Status monitoring result
- */
-export interface StatusResult extends CommandResult {
-  readonly status: {
-    readonly printerState: string;
-    readonly bedTemperature: number;
-    readonly nozzleTemperature: number;
-    readonly progress: number;
-    readonly currentJob?: string;
-    readonly estimatedTime?: number;
-    readonly remainingTime?: number;
-    readonly currentLayer?: number;
-    readonly totalLayers?: number;
-  };
 }
 
 /**
@@ -234,21 +186,4 @@ export interface BackendEvent {
   readonly timestamp: Date;
   readonly data?: unknown;
   readonly error?: string;
-}
-
-/**
- * Backend factory options
- */
-export interface BackendFactoryOptions {
-  readonly printerModel: PrinterModelType;
-  readonly printerDetails: {
-    readonly name: string;
-    readonly ipAddress: string;
-    readonly serialNumber: string;
-    readonly typeName: string;
-    readonly clientType: 'legacy' | 'new';
-    readonly checkCode: string;
-  };
-  readonly primaryClient: FiveMClient | FlashForgeClient;
-  readonly secondaryClient?: FlashForgeClient;
 }

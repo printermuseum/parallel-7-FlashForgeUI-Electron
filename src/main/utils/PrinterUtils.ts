@@ -1,51 +1,15 @@
 /**
- * @fileoverview Printer family and model detection. Classifies a printer as
- * 5M-family (new HTTP API, check code required) or legacy (old API), resolves
- * per-model feature flags (camera, LED, filtration, material station), and
- * validates connection inputs. Backend selection and feature gating start
- * here; NEW_API_PRODUCT_IDS below is the authoritative model discriminator.
- */
-
-import { PrinterClientType, PrinterFamilyInfo } from '@shared/types/printer.js';
-import { PrinterModelType } from '@shared/types/printer-backend/index.js';
-
-/**
- * Canonical USB Product IDs (discovery packet offset 0x88 / firmware `/detail`
- * pid field / FlashForge update-checker keys) for "new API" printers — those
- * that speak the HTTP 8898 + check-code protocol.
+ * @fileoverview Printer connection and display helpers.
  *
- * This is the authoritative, user-immutable model discriminator. Prefer it over
- * the printer name, which the user can freely rename. `productType` (0x5A02)
- * only identifies the 5M *family* and cannot tell these models apart.
+ * Model facts (PID table, families, capabilities, display names) come from ff-api
+ * (`@ghosttypes/ff-api` capabilities registry). This file holds only app-level helpers:
+ * family checks built on the registry, the saved-printer model migration, the reboot
+ * allow-list (an app feature over SSH), connection-input helpers, error messages and display
+ * formatting. Never add a PID table or a model-name switch here.
  */
-export const NEW_API_PRODUCT_IDS: Readonly<Record<number, PrinterModelType>> = {
-  0x0023: 'adventurer-5m',
-  0x0024: 'adventurer-5m-pro',
-  0x0026: 'ad5x',
-  0x0028: 'creator-5',
-  0x0029: 'creator-5-pro',
-};
 
-/**
- * Model types that speak ONLY the HTTP API (no legacy TCP server on port 8899).
- *
- * The Creator 5 / 5 Pro are Klipper-based and run only the HTTP `OrcaServer`
- * (port 8898) — they have no `~M601`/`~M115` TCP control channel. Connections to
- * these models must skip the legacy TCP temporary connection and the secondary
- * FlashForgeClient, and the FiveMClient must be created in `httpOnly` mode.
- */
-const HTTP_ONLY_MODEL_TYPES: ReadonlySet<PrinterModelType> = new Set([
-  'creator-5',
-  'creator-5-pro',
-]);
-
-/**
- * Whether the given model type is HTTP-only (no legacy TCP control channel).
- * @param modelType The detected printer model type.
- * @returns True for Creator 5 / 5 Pro; false for all dual-API and legacy models.
- */
-export const isHttpOnlyModel = (modelType: PrinterModelType): boolean =>
-  HTTP_ONLY_MODEL_TYPES.has(modelType);
+import { getModelSpec, resolveModel } from '@ghosttypes/ff-api';
+import type { PrinterClientType, PrinterModelType } from '@shared/types/printer.js';
 
 /**
  * Model types that support the remote "Reboot Printer" feature.
@@ -71,95 +35,40 @@ const REBOOT_SUPPORTED_MODEL_TYPES: ReadonlySet<PrinterModelType> = new Set([
 export const isRebootSupportedModel = (modelType: PrinterModelType | undefined): boolean =>
   !!modelType && REBOOT_SUPPORTED_MODEL_TYPES.has(modelType);
 /**
- * Detect specific printer model type from typeName
- * Returns detailed model information for backend selection
+ * Resolves the model of a saved printer that predates the stored `modelType`, from its
+ * saved model name (the M115 / factory model string). Uses the ff-api resolver. An
+ * unrecognised name reads as `generic-legacy`.
  */
 export const detectPrinterModelType = (typeName: string): PrinterModelType => {
   if (!typeName) {
     return 'generic-legacy';
   }
-
-  const typeNameLower = typeName.toLowerCase();
-
-  // Check for specific models in order of specificity
-  if (typeNameLower.includes('5m pro')) {
-    return 'adventurer-5m-pro';
-  } else if (typeNameLower.includes('5m')) {
-    return 'adventurer-5m';
-  } else if (typeNameLower.includes('ad5x')) {
-    return 'ad5x';
-  } else if (typeNameLower.includes('creator 5 pro')) {
-    return 'creator-5-pro';
-  } else if (typeNameLower.includes('creator 5')) {
-    return 'creator-5';
-  }
-
-  // Default to generic legacy for all other printers
-  return 'generic-legacy';
+  const model = resolveModel({ modelName: typeName });
+  return model === 'unknown' ? 'generic-legacy' : model;
 };
+
+/** True for printers with the HTTP API (dual-API and HTTP-only families). */
+export const isModernModel = (modelType: PrinterModelType | undefined): boolean => {
+  if (!modelType) return false;
+  const family = getModelSpec(modelType).family;
+  return family === 'dual-api' || family === 'http-only';
+};
+
+/** Whether a model runs HTTP-only (no legacy TCP server). From the ff-api model registry. */
+export const isHttpOnlyModel = (modelType: PrinterModelType): boolean => getModelSpec(modelType).family === 'http-only';
 
 /**
- * Detect the model type preferring the authoritative USB product ID, falling
- * back to the (user-mutable) typeName only when no product ID is available
- * (e.g. manual IP connections that never went through UDP discovery).
+ * Check if printer supports dual API usage.
+ * 5M / 5M Pro / AD5X use both the HTTP API and the TCP API. HTTP-only models (Creator 5
+ * series) are modern but not dual-API.
  */
-export const detectPrinterModelTypeFromId = (
-  productId: number | undefined,
-  typeName: string
-): PrinterModelType => {
-  if (productId !== undefined && productId in NEW_API_PRODUCT_IDS) {
-    return NEW_API_PRODUCT_IDS[productId];
-  }
-  return detectPrinterModelType(typeName);
-};
+export const supportsDualAPI = (modelType: PrinterModelType): boolean => getModelSpec(modelType).family === 'dual-api';
 
 /**
- * Detect printer family preferring the authoritative USB product ID, falling
- * back to the typeName when no product ID is available. Any printer in
- * {@link NEW_API_PRODUCT_IDS} is a new-API printer that requires a check code.
+ * Get human-readable model name for UI display (from the ff-api model registry).
  */
-export const detectPrinterFamilyFromId = (
-  productId: number | undefined,
-  typeName: string
-): PrinterFamilyInfo => {
-  if (productId !== undefined && productId in NEW_API_PRODUCT_IDS) {
-    return {
-      is5MFamily: true,
-      requiresCheckCode: true,
-      familyName: getModelDisplayName(NEW_API_PRODUCT_IDS[productId]),
-    };
-  }
-  return detectPrinterFamily(typeName);
-};
-
-/**
- * Check if printer supports dual API usage
- * Modern printers (5M family) can use both new and legacy APIs
- */
-export const supportsDualAPI = (modelType: PrinterModelType): boolean => {
-  return modelType !== 'generic-legacy';
-};
-
-/**
- * Get human-readable model name for UI display
- */
-export const getModelDisplayName = (modelType: PrinterModelType): string => {
-  switch (modelType) {
-    case 'adventurer-5m-pro':
-      return 'Adventurer 5M Pro';
-    case 'adventurer-5m':
-      return 'Adventurer 5M';
-    case 'ad5x':
-      return 'AD5X';
-    case 'creator-5':
-      return 'Creator 5';
-    case 'creator-5-pro':
-      return 'Creator 5 Pro';
-    case 'generic-legacy':
-    default:
-      return 'Legacy Printer';
-  }
-};
+export const getModelDisplayName = (modelType: PrinterModelType): string =>
+  modelType === 'generic-legacy' || modelType === 'unknown' ? 'Legacy Printer' : getModelSpec(modelType).displayName;
 
 /**
  * Get feature stub message for disabled features
@@ -170,20 +79,10 @@ export const getFeatureStubMessage = (feature: string, modelType: PrinterModelTy
 };
 
 /**
- * Check if feature can be overridden by user settings
+ * Check if feature can be overridden by user settings.
+ * Only the camera has a user setting (a custom camera URL, on any printer).
  */
-export const canOverrideFeature = (feature: string, modelType: PrinterModelType): boolean => {
-  switch (feature) {
-    case 'camera':
-      return true; // Custom camera URL can be set on any printer
-    case 'led-control':
-      return supportsDualAPI(modelType); // Custom LED control only on modern printers
-    case 'filtration':
-      return false; // Filtration is hardware-specific and cannot be overridden
-    default:
-      return false;
-  }
-};
+export const canOverrideFeature = (feature: string): boolean => feature === 'camera';
 
 /**
  * Get settings key for feature override
@@ -192,66 +91,9 @@ export const getFeatureOverrideSettingsKey = (feature: string): string | null =>
   switch (feature) {
     case 'camera':
       return 'CustomCameraEnabled';
-    case 'led-control':
-      return 'CustomLEDControl';
     default:
       return null;
   }
-};
-
-/**
- * Determine if a printer belongs to the 5M family based on typeName
- * 5M family includes: Adventurer 5M, Adventurer 5M Pro, AD5X
- * These printers require check codes for pairing
- */
-export const detectPrinterFamily = (typeName: string): PrinterFamilyInfo => {
-  if (!typeName) {
-    return {
-      is5MFamily: false,
-      requiresCheckCode: false,
-      familyName: 'Unknown',
-    };
-  }
-
-  const typeNameLower = typeName.toLowerCase();
-
-  // Check for new-API ("5M family") indicators. Creator 5 / 5 Pro speak the
-  // same HTTP + check-code protocol, so they belong here too. This name-based
-  // path is the fallback for manual connections; discovery-based connections
-  // route on the authoritative USB product ID via detectPrinterFamilyFromId.
-  const is5MFamily =
-    typeNameLower.includes('5m') ||
-    typeNameLower.includes('ad5x') ||
-    typeNameLower.includes('creator 5');
-
-  if (is5MFamily) {
-    let familyName = 'Adventurer 5M Family';
-
-    if (typeNameLower.includes('5m pro')) {
-      familyName = 'Adventurer 5M Pro';
-    } else if (typeNameLower.includes('5m')) {
-      familyName = 'Adventurer 5M';
-    } else if (typeNameLower.includes('ad5x')) {
-      familyName = 'AD5X';
-    } else if (typeNameLower.includes('creator 5 pro')) {
-      familyName = 'Creator 5 Pro';
-    } else if (typeNameLower.includes('creator 5')) {
-      familyName = 'Creator 5';
-    }
-
-    return {
-      is5MFamily: true,
-      requiresCheckCode: true,
-      familyName,
-    };
-  }
-
-  // Legacy/older printers - direct connection
-  return {
-    is5MFamily: false,
-    requiresCheckCode: false,
-    familyName: typeName,
-  };
 };
 
 /**

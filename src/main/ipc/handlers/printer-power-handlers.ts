@@ -16,7 +16,7 @@
 import { ipcMain } from 'electron';
 import type { ContextRemovedEvent } from '@shared/types/PrinterContext.js';
 import type { PrinterModelType } from '@shared/types/printer-backend/index.js';
-import type { RebootStatusPayload } from '@shared/types/printer-power.js';
+import type { RebootStatusPayload } from '@ghosttypes/ff-api';
 import { getPrinterContextManager } from '../../managers/PrinterContextManager.js';
 import { getMultiContextPollingCoordinator } from '../../services/MultiContextPollingCoordinator.js';
 import {
@@ -56,8 +56,7 @@ export const REBOOT_RECONNECT_TIMEOUT_MS = 150_000;
 export const REBOOT_STABLE_POLLS_REQUIRED = 3;
 
 /** Phase pushed to the renderer over the 'printer:reboot-status' channel. */
-export type { RebootPhase, RebootStatusPayload } from '@shared/types/printer-power.js';
-
+export type { RebootPhase, RebootStatusPayload } from '@ghosttypes/ff-api';
 
 /** Minimal SSH surface dispatchRebootCommand depends on (keeps it unit-testable). */
 export interface RebootSshClient {
@@ -71,10 +70,7 @@ export interface RebootSshClient {
  * success. The dedicated power SSH session is torn down best-effort afterward
  * (the reboot kills the remote side regardless).
  */
-export async function dispatchRebootCommand(
-  ssh: RebootSshClient,
-  powerKey: string
-): Promise<void> {
+export async function dispatchRebootCommand(ssh: RebootSshClient, powerKey: string): Promise<void> {
   const execPromise = Promise.resolve(ssh.executeCommand(powerKey, REBOOT_COMMAND)).then(
     () => undefined,
     () => undefined

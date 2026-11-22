@@ -29,7 +29,7 @@ import type {
   ISettingsAPI,
   UpdateStatusResponse,
 } from '@shared/types/external.js';
-import type { SSHSettingsResponse, SSHSettingsUpdate } from '@shared/types/ssh-settings.js';
+import type { SSHSettingsResponse, SSHSettingsUpdate } from '@ghosttypes/ff-api';
 import { contextBridge, ipcRenderer } from 'electron';
 
 // Ensure this file is treated as a module

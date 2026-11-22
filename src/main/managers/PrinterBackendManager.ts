@@ -10,11 +10,9 @@
  * - G-code command execution with client type routing
  * - Event forwarding for backend state changes
  *
- * Supported backends:
- * - Adventurer5MBackend: For Adventurer 5M printers
- * - Adventurer5MProBackend: For Adventurer 5M Pro printers
- * - AD5XBackend: For AD5X series printers with material station
- * - GenericLegacyBackend: Fallback for legacy/unknown printers
+ * Backends come from ff-api: `connectPrinter()` picks the family backend (dual-API, HTTP-only
+ * or legacy) during connection. This manager wraps each one in a `PrinterBackendAdapter`
+ * (app policy only) and keeps the context-to-backend map.
  *
  * Key exports:
  * - PrinterBackendManager class: Main backend coordinator
@@ -25,11 +23,10 @@
  * to the active context if not provided.
  */
 
-import { AD5XMaterialMapping, FiveMClient, FlashForgeClient } from '@ghosttypes/ff-api';
-import { PrinterDetails } from '@shared/types/printer.js';
-import {
+import type { MaterialMapping, PrinterBackend, PrinterSnapshot } from '@ghosttypes/ff-api';
+import type { PrinterDetails } from '@shared/types/printer.js';
+import type {
   BackendCapabilities,
-  BackendInitOptions,
   BackendStatus,
   CommandResult,
   FeatureStubInfo,
@@ -41,17 +38,11 @@ import {
   PrinterFeatureSet,
   PrinterFeatureType,
   PrinterModelType,
-  StatusResult,
 } from '@shared/types/printer-backend/index.js';
 import { EventEmitter } from 'events';
-import { AD5XBackend } from '../printer-backends/AD5XBackend.js';
-import { Adventurer5MBackend } from '../printer-backends/Adventurer5MBackend.js';
-import { Adventurer5MProBackend } from '../printer-backends/Adventurer5MProBackend.js';
-import { Creator5Backend } from '../printer-backends/Creator5Backend.js';
-import { BasePrinterBackend } from '../printer-backends/BasePrinterBackend.js';
-import { GenericLegacyBackend } from '../printer-backends/GenericLegacyBackend.js';
-import { detectPrinterModelType, getModelDisplayName } from '../utils/PrinterUtils.js';
+import { getModelDisplayName } from '../utils/PrinterUtils.js';
 import { getLoadingManager } from './LoadingManager.js';
+import { describeBackendError, PrinterBackendAdapter } from './PrinterBackendAdapter.js';
 import { getPrinterContextManager } from './PrinterContextManager.js';
 
 /**
@@ -65,8 +56,15 @@ type PrinterBackendManagerInstance = PrinterBackendManager & PrinterBackendManag
  */
 interface BackendInitializationOptions {
   readonly printerDetails: PrinterDetails;
-  readonly primaryClient: FiveMClient | FlashForgeClient;
-  readonly secondaryClient?: FlashForgeClient;
+  /** The connected ff-api backend from `connectPrinter()`. */
+  readonly api: PrinterBackend;
+}
+
+/** Result of a status read. */
+export interface PrinterStatusReadResult {
+  readonly success: boolean;
+  readonly snapshot?: PrinterSnapshot;
+  readonly error?: string;
 }
 
 /**
@@ -74,7 +72,7 @@ interface BackendInitializationOptions {
  */
 interface BackendInitializationResult {
   readonly success: boolean;
-  readonly backend?: BasePrinterBackend;
+  readonly backend?: PrinterBackendAdapter;
   readonly error?: string;
   readonly modelType?: PrinterModelType;
 }
@@ -90,7 +88,7 @@ export class PrinterBackendManager extends EventEmitter {
   private readonly contextManager = getPrinterContextManager();
 
   // Multi-context backend storage
-  private readonly contextBackends = new Map<string, BasePrinterBackend>();
+  private readonly contextBackends = new Map<string, PrinterBackendAdapter>();
   private readonly contextPrinterDetails = new Map<string, PrinterDetails>();
   private readonly contextInitPromises = new Map<string, Promise<BackendInitializationResult>>();
 
@@ -205,19 +203,16 @@ export class PrinterBackendManager extends EventEmitter {
         canCancel: false,
       });
 
-      // Detect printer model from details
-      let modelType = detectPrinterModelType(options.printerDetails.printerModel);
-
-      // Override to generic legacy if per-printer legacy mode is enabled
-      if (options.printerDetails.forceLegacyMode) {
-        console.log('Force legacy mode enabled - using GenericLegacyBackend regardless of printer type');
-        modelType = 'generic-legacy';
-      }
+      // ff-api resolved the model during the connection (force-legacy gives a legacy model).
+      const modelType: PrinterModelType = options.api.model;
 
       this.loadingManager.updateMessage(`Initializing ${getModelDisplayName(modelType)} backend...`);
 
-      // Create backend instance
-      const backend = this.createBackend(modelType, options);
+      // Wrap the ff-api backend with the app policy (camera settings, envelopes)
+      const backend = new PrinterBackendAdapter(options.api, {
+        customCameraEnabled: options.printerDetails.customCameraEnabled,
+        customCameraUrl: options.printerDetails.customCameraUrl,
+      });
 
       // Initialize the backend
       await backend.initialize();
@@ -271,62 +266,10 @@ export class PrinterBackendManager extends EventEmitter {
   }
 
   /**
-   * Create backend instance based on printer model
-   */
-  private createBackend(modelType: PrinterModelType, options: BackendInitializationOptions): BasePrinterBackend {
-    const backendOptions: BackendInitOptions = {
-      printerModel: modelType,
-      printerDetails: {
-        name: options.printerDetails.Name,
-        ipAddress: options.printerDetails.IPAddress,
-        serialNumber: options.printerDetails.SerialNumber,
-        typeName: options.printerDetails.printerModel,
-        customCameraEnabled: options.printerDetails.customCameraEnabled,
-        customCameraUrl: options.printerDetails.customCameraUrl,
-        customLedsEnabled: options.printerDetails.customLedsEnabled,
-        forceLegacyMode: options.printerDetails.forceLegacyMode,
-      },
-      primaryClient: options.primaryClient,
-      secondaryClient: options.secondaryClient,
-    };
-
-    // Backend factory pattern based on model type
-    switch (modelType) {
-      case 'generic-legacy':
-        return new GenericLegacyBackend(backendOptions);
-
-      case 'adventurer-5m':
-        return new Adventurer5MBackend(backendOptions);
-
-      case 'adventurer-5m-pro':
-        return new Adventurer5MProBackend(backendOptions);
-
-      case 'ad5x':
-        return new AD5XBackend(backendOptions);
-
-      case 'creator-5':
-      case 'creator-5-pro':
-        // Creator 5 / 5 Pro: a material-station printer like the AD5X (shared
-        // MaterialStationBackend base), but a SIBLING of AD5XBackend rather than a
-        // subclass — it is HTTP-only, maps materials at print-start (not upload),
-        // and adds per-tool temps / chamber plus Pro-only camera/LED/filtration.
-        return new Creator5Backend(backendOptions);
-
-      default:
-        // Fallback to generic legacy for unknown models
-        console.warn(`Unknown printer model: ${modelType}, falling back to generic legacy backend`);
-        return new GenericLegacyBackend({
-          ...backendOptions,
-          printerModel: 'generic-legacy',
-        });
-    }
-  }
-
-  /**
    * Setup event forwarding from backend to manager
    * Now includes contextId for multi-context support
    */
-  private setupBackendEventForwarding(backend: BasePrinterBackend, contextId: string): void {
+  private setupBackendEventForwarding(backend: PrinterBackendAdapter, contextId: string): void {
     // Forward all backend events with context ID
     backend.on('backend-event', (event) => {
       this.emit('backend-event', { ...event, contextId });
@@ -390,7 +333,7 @@ export class PrinterBackendManager extends EventEmitter {
    * @param contextId - Context ID (required)
    * @returns Backend instance or null
    */
-  public getBackendForContext(contextId: string): BasePrinterBackend | null {
+  public getBackendForContext(contextId: string): PrinterBackendAdapter | null {
     return this.contextBackends.get(contextId) || null;
   }
 
@@ -505,100 +448,54 @@ export class PrinterBackendManager extends EventEmitter {
     return await backend.executeGCodeCommand(command);
   }
 
-  /**
-   * Resolve the HTTP (FiveMClient) client for a context, if the backend's primary
-   * client is a FiveMClient. Used to route per-tool / chamber temperature control over
-   * HTTP for the Creator 5 series, which is HTTP-only and has no G-code passthrough.
-   */
-  private getFiveMClient(contextId: string): FiveMClient | null {
+  /** Runs an adapter command for a context, or reports that no backend is initialized. */
+  private async runOnBackend(
+    contextId: string,
+    action: (backend: PrinterBackendAdapter) => Promise<CommandResult>
+  ): Promise<CommandResult> {
     const backend = this.contextBackends.get(contextId);
     if (!backend) {
-      return null;
+      return { success: false, error: 'No backend initialized', timestamp: new Date() };
     }
-    const client = backend.getPrimaryClient();
-    return client instanceof FiveMClient ? client : null;
-  }
-
-  /**
-   * Run a FiveMClient temperature-control action for a context and normalize the
-   * result. Mirrors the desktop control IPC handlers so the WebUI can drive per-tool
-   * and chamber heaters on HTTP-only Creator 5 printers.
-   */
-  private async runTempControl(
-    contextId: string,
-    action: (client: FiveMClient) => Promise<boolean>
-  ): Promise<CommandResult> {
-    const client = this.getFiveMClient(contextId);
-    if (!client) {
-      return {
-        success: false,
-        error: 'Temperature control not available for this printer',
-        timestamp: new Date(),
-      };
-    }
-    try {
-      const result = await action(client);
-      return { success: result, timestamp: new Date() };
-    } catch (error) {
-      return {
-        success: false,
-        error: error instanceof Error ? error.message : 'Unknown error',
-        timestamp: new Date(),
-      };
-    }
+    return await action(backend);
   }
 
   /** Set a single tool (nozzle) target temperature on a multi-tool printer. */
-  public async setToolTemperature(
-    contextId: string,
-    toolIndex: number,
-    temperature: number
-  ): Promise<CommandResult> {
-    return this.runTempControl(contextId, (client) =>
-      client.tempControl.setToolTemp(toolIndex, temperature)
-    );
+  public async setToolTemperature(contextId: string, toolIndex: number, temperature: number): Promise<CommandResult> {
+    return this.runOnBackend(contextId, (backend) => backend.setToolTemperature(toolIndex, temperature));
   }
 
   /** Turn off a single tool (nozzle) heater on a multi-tool printer. */
   public async cancelToolTemperature(contextId: string, toolIndex: number): Promise<CommandResult> {
-    return this.runTempControl(contextId, (client) => client.tempControl.cancelToolTemp(toolIndex));
+    return this.runOnBackend(contextId, (backend) => backend.cancelToolTemperature(toolIndex));
   }
 
   /** Set the heated-chamber target temperature. */
   public async setChamberTemperature(contextId: string, temperature: number): Promise<CommandResult> {
-    return this.runTempControl(contextId, (client) => client.tempControl.setChamberTemp(temperature));
+    return this.runOnBackend(contextId, (backend) => backend.setChamberTemperature(temperature));
   }
 
   /** Turn off the heated chamber. */
   public async cancelChamberTemperature(contextId: string): Promise<CommandResult> {
-    return this.runTempControl(contextId, (client) => client.tempControl.cancelChamberTemp());
+    return this.runOnBackend(contextId, (backend) => backend.cancelChamberTemperature());
   }
 
   /**
    * Get current printer status
    *
    * @param contextId - Context ID
-   * @returns Printer status
+   * @returns The ff-api status snapshot, or the read error
    */
-  public async getPrinterStatus(contextId: string): Promise<StatusResult> {
+  public async getPrinterStatus(contextId: string): Promise<PrinterStatusReadResult> {
     const backend = this.contextBackends.get(contextId);
     if (!backend) {
-      return {
-        success: false,
-        error: 'No backend initialized',
-        timestamp: new Date(),
-        status: {
-          printerState: 'disconnected',
-          bedTemperature: 0,
-          nozzleTemperature: 0,
-          progress: 0,
-          currentLayer: undefined,
-          totalLayers: undefined,
-        },
-      };
+      return { success: false, error: 'No backend initialized' };
     }
-
-    return await backend.getPrinterStatus();
+    try {
+      return { success: true, snapshot: await backend.getStatus() };
+    } catch (error) {
+      return { success: false, error: describeBackendError(error) };
+    }
   }
 
   /**
@@ -740,8 +637,8 @@ export class PrinterBackendManager extends EventEmitter {
   }
 
   /**
-   * Upload file to AD5X printer with material station support
-   * Only available for AD5X printers with material station functionality
+   * Upload a file, with optional material mappings (native 1-based slot IDs), and optionally
+   * start it. The ff-api backend applies the family's upload rules.
    *
    * @param contextId - Context ID
    * @param filePath - Path to file to upload
@@ -750,12 +647,12 @@ export class PrinterBackendManager extends EventEmitter {
    * @param materialMappings - Material mappings for multi-material prints
    * @returns Job start result
    */
-  public async uploadFileAD5X(
+  public async uploadFile(
     contextId: string,
     filePath: string,
     startPrint: boolean,
     levelingBeforePrint: boolean,
-    materialMappings?: AD5XMaterialMapping[]
+    materialMappings?: readonly MaterialMapping[]
   ): Promise<JobStartResult> {
     const backend = this.contextBackends.get(contextId);
     if (!backend) {
@@ -767,33 +664,12 @@ export class PrinterBackendManager extends EventEmitter {
         timestamp: new Date(),
       };
     }
-
-    // Check if backend supports AD5X upload
-    if (!('uploadFileAD5X' in backend)) {
-      return {
-        success: false,
-        error: 'Current printer does not support AD5X upload functionality',
-        fileName: '',
-        started: false,
-        timestamp: new Date(),
-      };
-    }
-
-    // Use interface assertion for better type safety
-    const ad5xBackend = backend as {
-      uploadFileAD5X: (
-        filePath: string,
-        startPrint: boolean,
-        levelingBeforePrint: boolean,
-        materialMappings?: AD5XMaterialMapping[]
-      ) => Promise<JobStartResult>;
-    };
-    return await ad5xBackend.uploadFileAD5X(filePath, startPrint, levelingBeforePrint, materialMappings);
+    return await backend.uploadFile(filePath, startPrint, levelingBeforePrint, materialMappings ?? []);
   }
 
   /**
-   * Configure an AD5X material station slot's material and color.
-   * Only available for AD5X printers with material station functionality.
+   * Configure a material station slot's material and color (AD5X and Creator 5 series).
+   * ff-api snaps the color to the model's palette and throws NotSupported on other models.
    *
    * @param contextId - Context ID
    * @param slot - Target slot number (1-4)
@@ -816,31 +692,7 @@ export class PrinterBackendManager extends EventEmitter {
       };
     }
 
-    if (!('configureSlot' in backend)) {
-      return {
-        success: false,
-        error: 'Current printer does not support material station slot configuration',
-        timestamp: new Date(),
-      };
-    }
-
-    try {
-      const ad5xBackend = backend as {
-        configureSlot: (slot: number, materialName: string, hexRgb: string) => Promise<boolean>;
-      };
-      const accepted = await ad5xBackend.configureSlot(slot, materialName, hexRgb);
-      return {
-        success: accepted,
-        error: accepted ? undefined : 'Printer rejected the slot configuration',
-        timestamp: new Date(),
-      };
-    } catch (error) {
-      return {
-        success: false,
-        error: error instanceof Error ? error.message : String(error),
-        timestamp: new Date(),
-      };
-    }
+    return await backend.configureSlot(slot, materialName, hexRgb);
   }
 
   /**
@@ -889,8 +741,7 @@ export class PrinterBackendManager extends EventEmitter {
       return null;
     }
 
-    const status = backend.getBackendStatus();
-    return status.features;
+    return backend.getFeatures();
   }
 
   /**
@@ -899,23 +750,17 @@ export class PrinterBackendManager extends EventEmitter {
    *
    * @param contextId - Context ID for this connection
    * @param printerDetails - Printer details from connection
-   * @param primaryClient - Primary API client
-   * @param secondaryClient - Optional secondary API client
+   * @param api - Connected ff-api backend
    */
   public async onConnectionEstablished(
     contextId: string,
     printerDetails: PrinterDetails,
-    primaryClient: FiveMClient | FlashForgeClient,
-    secondaryClient?: FlashForgeClient
+    api: PrinterBackend
   ): Promise<void> {
     try {
       console.log(`PrinterBackendManager: Connection established for context ${contextId}, initializing backend...`);
 
-      const initResult = await this.initializeBackend(contextId, {
-        printerDetails,
-        primaryClient,
-        secondaryClient,
-      });
+      const initResult = await this.initializeBackend(contextId, { printerDetails, api });
 
       if (initResult.success) {
         console.log(`PrinterBackendManager: Backend successfully initialized for context ${contextId}`);

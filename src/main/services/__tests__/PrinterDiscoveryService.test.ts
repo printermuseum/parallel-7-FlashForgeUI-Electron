@@ -6,6 +6,7 @@
 const discoverMock = jest.fn();
 
 jest.mock('@ghosttypes/ff-api', () => ({
+  getModelSpec: jest.requireActual('@ghosttypes/ff-api').getModelSpec,
   PrinterDiscovery: jest.fn().mockImplementation(() => ({
     discover: discoverMock,
   })),
@@ -31,6 +32,7 @@ describe('PrinterDiscoveryService', () => {
         serialNumber: 'SN-1',
         commandPort: 19099,
         eventPort: 19098,
+        model: 'ad5x',
       },
     ]);
 
@@ -44,7 +46,8 @@ describe('PrinterDiscoveryService', () => {
         serialNumber: 'SN-1',
         commandPort: 19099,
         eventPort: 19098,
-        model: 'Unknown',
+        modelId: 'ad5x',
+        model: 'AD5X',
         status: 'Discovered',
       },
     ]);
@@ -58,6 +61,7 @@ describe('PrinterDiscoveryService', () => {
         serialNumber: 'SN-1',
         commandPort: 19099,
         eventPort: 19098,
+        model: 'ad5x',
       },
       {
         name: 'Emulator Two',
@@ -65,6 +69,7 @@ describe('PrinterDiscoveryService', () => {
         serialNumber: 'SN-2',
         commandPort: 19199,
         eventPort: 19198,
+        model: 'unknown',
       },
     ]);
 
@@ -77,6 +82,7 @@ describe('PrinterDiscoveryService', () => {
       serialNumber: 'SN-2',
       commandPort: 19199,
       eventPort: 19198,
+      modelId: 'unknown',
       model: 'Unknown',
       status: 'Discovered',
     });

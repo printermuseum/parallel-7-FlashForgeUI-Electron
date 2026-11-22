@@ -5,7 +5,6 @@
 import type { AD5XJobInfo, BasicJobInfo } from '@shared/types/printer-backend/backend-operations.js';
 import { StandardAPIResponse } from '@shared/types/web-api.types.js';
 import type { Response, Router } from 'express';
-import { isAD5XJobInfo } from '../../../printer-backends/ad5x/ad5x-utils.js';
 import { clearTrackedJob, commitStoredFileJob, prepareStoredFileJob } from '../../../services/job-tracking.js';
 import { getThumbnailCacheService } from '../../../services/ThumbnailCacheService.js';
 import { toAppError } from '../../../utils/error.utils.js';
@@ -14,6 +13,11 @@ import type { AuthenticatedRequest } from '../auth-middleware.js';
 import { type RouteDependencies, resolveContext, sendErrorResponse } from './route-helpers.js';
 
 type JobSource = 'local' | 'recent';
+
+/** True for a job entry that carries per-tool material data (AD5X recent list). */
+function isAD5XJobInfo(job: AD5XJobInfo | BasicJobInfo): job is AD5XJobInfo {
+  return job._type === 'ad5x' || 'toolDatas' in job;
+}
 
 interface ThumbnailAPIResponse extends StandardAPIResponse {
   readonly thumbnail?: string | null;

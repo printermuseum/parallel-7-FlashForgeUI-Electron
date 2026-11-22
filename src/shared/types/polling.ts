@@ -23,7 +23,7 @@
  *
  * Integration Points:
  * - PrinterPollingService: Data collection and transformation
- * - BasePrinterBackend: Raw status data source
+ * - ff-api PrinterSnapshot (via snapshot-display): status data source
  * - ui-updater.ts: Direct UI element updates
  * - PrinterNotificationCoordinator: State change monitoring
  */

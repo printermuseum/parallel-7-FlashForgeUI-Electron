@@ -3,7 +3,7 @@
  *
  * Provides centralized connection state management for multi-printer support:
  * - Per-context connection state tracking
- * - Client instance storage (primary and secondary clients)
+ * - Storage of the connected ff-api backend per context
  * - Printer details management
  * - Connection status monitoring (connected/disconnected, timestamps)
  * - Event emission for connection state changes
@@ -18,7 +18,7 @@
  * instances, printer details, connection status, and activity timestamps.
  */
 
-import { FiveMClient, FlashForgeClient } from '@ghosttypes/ff-api';
+import type { PrinterBackend } from '@ghosttypes/ff-api';
 import { PrinterConnectionState, PrinterDetails } from '@shared/types/printer.js';
 import { EventEmitter } from 'events';
 import { getPrinterContextManager } from '../managers/PrinterContextManager.js';
@@ -27,8 +27,8 @@ import { getPrinterContextManager } from '../managers/PrinterContextManager.js';
  * Internal connection state structure
  */
 interface ConnectionState {
-  primaryClient: FiveMClient | FlashForgeClient | null;
-  secondaryClient: FlashForgeClient | null;
+  /** The connected ff-api backend. */
+  backend: PrinterBackend | null;
   details: PrinterDetails | null;
   isConnected: boolean;
   connectionStartTime: Date | null;
@@ -69,8 +69,7 @@ export class ConnectionStateManager extends EventEmitter {
   public setConnecting(contextId: string, printer: { name: string; ipAddress: string }): void {
     const now = new Date();
     const state: ConnectionState = {
-      primaryClient: null,
-      secondaryClient: null,
+      backend: null,
       details: null,
       isConnected: false,
       connectionStartTime: now,
@@ -90,19 +89,12 @@ export class ConnectionStateManager extends EventEmitter {
    *
    * @param contextId - Context ID for this connection
    * @param details - Printer details
-   * @param primaryClient - Primary API client
-   * @param secondaryClient - Optional secondary API client
+   * @param backend - Connected ff-api backend
    */
-  public setConnected(
-    contextId: string,
-    details: PrinterDetails,
-    primaryClient: FiveMClient | FlashForgeClient,
-    secondaryClient?: FlashForgeClient
-  ): void {
+  public setConnected(contextId: string, details: PrinterDetails, backend: PrinterBackend): void {
     const existingState = this.contextStates.get(contextId);
     const state: ConnectionState = {
-      primaryClient,
-      secondaryClient: secondaryClient || null,
+      backend,
       details,
       isConnected: true,
       connectionStartTime: existingState?.connectionStartTime || new Date(),
@@ -178,37 +170,17 @@ export class ConnectionStateManager extends EventEmitter {
       return false;
     }
 
-    return state.isConnected && state.primaryClient !== null;
+    return state.isConnected && state.backend !== null;
   }
 
   /**
-   * Get primary client instance for a specific context
+   * Get the connected ff-api backend for a specific context
    *
    * @param contextId - Context ID (required)
-   * @returns Primary client or null
+   * @returns The backend or null
    */
-  public getPrimaryClient(contextId: string): FiveMClient | FlashForgeClient | null {
-    const state = this.contextStates.get(contextId);
-    if (!state) {
-      return null;
-    }
-
-    return state.primaryClient;
-  }
-
-  /**
-   * Get secondary client instance (for dual API connections)
-   *
-   * @param contextId - Context ID (required)
-   * @returns Secondary client or null
-   */
-  public getSecondaryClient(contextId: string): FlashForgeClient | null {
-    const state = this.contextStates.get(contextId);
-    if (!state) {
-      return null;
-    }
-
-    return state.secondaryClient;
+  public getBackend(contextId: string): PrinterBackend | null {
+    return this.contextStates.get(contextId)?.backend ?? null;
   }
 
   /**
@@ -266,7 +238,7 @@ export class ConnectionStateManager extends EventEmitter {
       return false;
     }
 
-    return state.secondaryClient !== null;
+    return state.backend?.family === 'dual-api';
   }
 
   /**
@@ -300,21 +272,11 @@ export class ConnectionStateManager extends EventEmitter {
       return;
     }
 
-    const { primaryClient, secondaryClient } = state;
-
-    if (primaryClient) {
+    if (state.backend) {
       try {
-        void primaryClient.dispose();
+        await state.backend.dispose();
       } catch (error) {
-        console.error(`Error disposing primary client for context ${contextId}:`, error);
-      }
-    }
-
-    if (secondaryClient) {
-      try {
-        void secondaryClient.dispose();
-      } catch (error) {
-        console.error(`Error disposing secondary client for context ${contextId}:`, error);
+        console.error(`Error disposing backend for context ${contextId}:`, error);
       }
     }
 

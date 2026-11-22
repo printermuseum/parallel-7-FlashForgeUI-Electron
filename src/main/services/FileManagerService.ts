@@ -35,8 +35,8 @@ import type {
   FileManagerStorageKind,
   FileManagerThumbnailResult,
   PrinterFileEntry,
-} from '@shared/types/file-manager.js';
-import { PRINTABLE_FILE_EXTENSIONS } from '@shared/types/file-manager.js';
+} from '@ghosttypes/ff-api';
+import { PRINTABLE_FILE_EXTENSIONS } from '@ghosttypes/ff-api';
 import type { PrinterModelType } from '@shared/types/printer-backend/index.js';
 import { getSSHConnectionManager } from './calibration/ssh/index.js';
 import { getSSHSettingsService } from './SSHSettingsService.js';

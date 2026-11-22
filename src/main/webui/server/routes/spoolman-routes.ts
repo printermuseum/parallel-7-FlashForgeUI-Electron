@@ -8,7 +8,7 @@
  * single active-spool view. Spools are chosen per job in the matching dialog.
  */
 
-import type { SpoolSearchQuery } from '@shared/types/spoolman.js';
+import type { SpoolSearchQuery } from '@ghosttypes/ff-api';
 import {
   ActiveSpoolResponse,
   SpoolmanConfigResponse,
@@ -220,10 +220,7 @@ const STATION_TRACKING_NOTE =
  * Assemble per-job tracking info for a context, or null when the context has
  * no material station.
  */
-function buildStationTracking(
-  deps: RouteDependencies,
-  contextId: string
-): SpoolmanStationTracking | null {
+function buildStationTracking(deps: RouteDependencies, contextId: string): SpoolmanStationTracking | null {
   if (!deps.spoolmanService.isStationContext(contextId)) {
     return null;
   }

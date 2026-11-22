@@ -19,7 +19,7 @@
 // IPC bridge for Job Uploader Dialog communication between main and renderer processes
 // ENHANCED: Now supports 3MF multi-color upload for AD5X printers
 
-import type { AD5XMaterialMapping } from '@ghosttypes/ff-api';
+import type { MaterialMapping } from '@ghosttypes/ff-api';
 import type { FilamentInfo, ParseResult } from '@parallel-7/slicer-meta';
 import { contextBridge, ipcRenderer } from 'electron';
 
@@ -82,13 +82,13 @@ interface JobUploaderAPI {
     filePath: string,
     toolData: FFGcodeToolData[],
     trackSpools?: boolean
-  ) => Promise<AD5XMaterialMapping[] | null>;
+  ) => Promise<MaterialMapping[] | null>;
   showSingleColorDialog: (filePath: string, filament: FilamentInfo) => void;
   uploadFileAD5X: (
     filePath: string,
     startNow: boolean,
     autoLevel: boolean,
-    materialMappings?: AD5XMaterialMapping[]
+    materialMappings?: MaterialMapping[]
   ) => Promise<AD5XUploadResult>;
   // Helper methods
   // True when the connected printer has a material station (AD5X, Creator 5 / 5 Pro, …).
@@ -103,19 +103,17 @@ const uploadFileAD5X = async (
   filePath: string,
   startNow: boolean,
   autoLevel: boolean,
-  materialMappings?: AD5XMaterialMapping[]
+  materialMappings?: MaterialMapping[]
 ): Promise<AD5XUploadResult> => {
   try {
     // The matching dialog attaches the Spoolman spool choice to each mapping.
     // Split it off: the printer must receive plain mappings only.
-    type MappingWithSpool = AD5XMaterialMapping & { spoolId?: number | null };
+    type MappingWithSpool = MaterialMapping & { spoolId?: number | null };
     const withSpools = (materialMappings ?? []) as MappingWithSpool[];
     const spoolAssignments = withSpools
       .filter((mapping) => mapping.spoolId !== undefined)
       .map((mapping) => ({ toolId: mapping.toolId, spoolId: mapping.spoolId ?? null }));
-    const plainMappings = materialMappings
-      ? withSpools.map(({ spoolId: _spoolId, ...mapping }) => mapping)
-      : undefined;
+    const plainMappings = materialMappings ? withSpools.map(({ spoolId: _spoolId, ...mapping }) => mapping) : undefined;
     const result = (await ipcRenderer.invoke('upload-file-ad5x', {
       filePath,
       startPrint: startNow,
@@ -167,7 +165,7 @@ const jobUploaderAPI: JobUploaderAPI = {
     filePath: string,
     toolData: FFGcodeToolData[],
     trackSpools = false
-  ): Promise<AD5XMaterialMapping[] | null> => {
+  ): Promise<MaterialMapping[] | null> => {
     const fileName = filePath.split(/[\\/]/).pop() || filePath;
     const dialogData = {
       fileName,
@@ -180,7 +178,7 @@ const jobUploaderAPI: JobUploaderAPI = {
     try {
       // Call IPC handler to show material matching dialog and return mappings
       const mappings = (await ipcRenderer.invoke('show-material-matching-dialog', dialogData)) as
-        | AD5XMaterialMapping[]
+        | MaterialMapping[]
         | null;
 
       if (mappings && Array.isArray(mappings)) {

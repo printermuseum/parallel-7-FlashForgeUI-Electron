@@ -27,7 +27,7 @@ import type {
   FileManagerStorageKind,
   FileManagerThumbnailResult,
   PrinterFileEntry,
-} from '@shared/types/file-manager.js';
+} from '@ghosttypes/ff-api';
 import { initializeLucideIconsFromGlobal } from '../shared/lucide.js';
 import { applyDialogTheme } from '../shared/theme-utils.js';
 
@@ -40,19 +40,13 @@ export {};
 interface FileManagerAPI {
   readonly getCapabilities: () => Promise<FileManagerCapabilities>;
   readonly listFiles: (storage: FileManagerStorageKind, path: string) => Promise<FileManagerListing>;
-  readonly deleteFiles: (
-    storage: FileManagerStorageKind,
-    paths: string[]
-  ) => Promise<FileManagerDeleteResult>;
+  readonly deleteFiles: (storage: FileManagerStorageKind, paths: string[]) => Promise<FileManagerDeleteResult>;
   readonly renameFile: (
     storage: FileManagerStorageKind,
     path: string,
     newName: string
   ) => Promise<FileManagerRenameResult>;
-  readonly getThumbnail: (
-    storage: FileManagerStorageKind,
-    path: string
-  ) => Promise<FileManagerThumbnailResult>;
+  readonly getThumbnail: (storage: FileManagerStorageKind, path: string) => Promise<FileManagerThumbnailResult>;
   readonly closeWindow: () => void;
   readonly receive?: (channel: string, func: (...args: unknown[]) => void) => void;
 }
@@ -711,9 +705,7 @@ async function executeDelete(): Promise<void> {
     // (result.error) and exception paths return early and would otherwise leave
     // tiles greyed until the next listing refresh.
     for (const path of paths) {
-      document
-        .querySelector<HTMLElement>(`.fm-item[data-path="${CSS.escape(path)}"]`)
-        ?.classList.remove('pending');
+      document.querySelector<HTMLElement>(`.fm-item[data-path="${CSS.escape(path)}"]`)?.classList.remove('pending');
     }
   }
 }

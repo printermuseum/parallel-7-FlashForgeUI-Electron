@@ -383,9 +383,7 @@ const createMainWindow = async (): Promise<void> => {
   // hide manually launched sessions, which reads as "the app does not start" - especially on
   // Linux, where a hidden window may never surface in the taskbar at all.
   const startHidden = autoLaunchService.wasLaunchedHidden();
-  console.log(
-    `[Window] Hidden-start decision: startHidden=${startHidden} (StartMinimized=${config.StartMinimized})`
-  );
+  console.log(`[Window] Hidden-start decision: startHidden=${startHidden} (StartMinimized=${config.StartMinimized})`);
 
   // Create the browser window - always frameless for custom titlebar
   const mainWindow = new BrowserWindow({
@@ -821,7 +819,7 @@ const setupConnectionEventForwarding = (): void => {
         printerName: eventData.printerDetails?.Name || 'Unknown',
         modelType: eventData.modelType || 'unknown',
         gcodeAvailable: eventData.contextId
-          ? backendManager.getBackendStatus(eventData.contextId)?.features?.gcodeCommands.available ?? true
+          ? (backendManager.getFeatures(eventData.contextId)?.capabilities.gcode.available ?? true)
           : true,
         contextId: eventData.contextId,
         serialNumber: eventData.printerDetails?.SerialNumber,

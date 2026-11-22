@@ -16,7 +16,7 @@
  * Integration Points:
  * - ConfigManager: Notification preferences and alert settings
  * - PrinterPollingService: Real-time printer state monitoring
- * - BasePrinterBackend: Upload completion and error notifications
+ * - PrinterBackendAdapter: Upload completion and error notifications
  * - ConnectionEstablishmentService: Connection state change notifications
  */
 

@@ -25,7 +25,7 @@
  * enabling multi-printer connections while maintaining proper state isolation.
  */
 
-import { FiveMClient, FlashForgeClient } from '@ghosttypes/ff-api';
+import type { PrinterBackend, PrinterModelId } from '@ghosttypes/ff-api';
 import {
   ConnectionOptions,
   ConnectionResult,
@@ -52,16 +52,14 @@ import { getPrinterDiscoveryService } from '../services/PrinterDiscoveryService.
 import { getSavedPrinterService } from '../services/SavedPrinterService.js';
 import { getThumbnailRequestQueue } from '../services/ThumbnailRequestQueue.js';
 import {
-  detectPrinterFamily,
-  detectPrinterFamilyFromId,
   detectPrinterModelType,
-  detectPrinterModelTypeFromId,
   determineClientType,
   formatPrinterName,
   getConnectionErrorMessage,
   getDefaultCheckCode,
+  getModelDisplayName,
   isHttpOnlyModel,
-  NEW_API_PRODUCT_IDS,
+  isModernModel,
   shouldPromptForCheckCode,
 } from '../utils/PrinterUtils.js';
 import { getLoadingManager } from './LoadingManager.js';
@@ -85,18 +83,11 @@ interface ManualConnectDialogOptions {
 }
 
 /**
- * Reverse lookup of {@link NEW_API_PRODUCT_IDS}: the USB product ID for a manually
- * selected printer type. Returns undefined for `legacy` (and anything unrecognized),
- * which leaves the connection to be typed by the TCP probe as before.
+ * The ff-api model ID for a manually selected printer type. Returns undefined for `legacy`,
+ * which leaves the connection to be typed by the TCP probe.
  */
-const getManualConnectProductId = (type: ManualConnectPrinterType): number | undefined => {
-  if (!isModernManualConnectType(type)) {
-    return undefined;
-  }
-
-  const entry = Object.entries(NEW_API_PRODUCT_IDS).find(([, modelType]) => modelType === type);
-  return entry ? Number(entry[0]) : undefined;
-};
+const getManualConnectModelId = (type: ManualConnectPrinterType): PrinterModelId | undefined =>
+  isModernManualConnectType(type) ? (type as PrinterModelId) : undefined;
 
 /**
  * Main connection flow orchestrator
@@ -503,15 +494,9 @@ export class ConnectionFlowManager extends EventEmitter {
       this.emit('pre-disconnect', contextId);
       await new Promise((resolve) => setTimeout(resolve, 100));
 
-      // Get clients for disposal from connection state
-      const primaryClient = this.connectionStateManager.getPrimaryClient(contextId);
-      const secondaryClient = this.connectionStateManager.getSecondaryClient(contextId);
-
-      // Dispose backend for this context
+      // Dispose the backend for this context. This closes its connections (the TCP channel
+      // sends logout).
       await this.backendManager.disposeContext(contextId);
-
-      // Dispose clients through connection service (handles logout)
-      await this.connectionService.disposeClients(primaryClient, secondaryClient, currentDetails?.ClientType);
 
       // Update connection state
       this.connectionStateManager.setDisconnected(contextId);
@@ -589,48 +574,29 @@ export class ConnectionFlowManager extends EventEmitter {
     this.emit('connecting-to-printer', discoveredPrinter.name);
 
     try {
-      // Step 1: Temporary connection to get printer type
+      // Step 1: Identify the model (discovery product ID; M115 only without one)
       this.loadingManager.updateMessage('Detecting printer type...');
-      const tempResult = await this.connectionService.createTemporaryConnection(discoveredPrinter);
-      if (!tempResult.success || !tempResult.typeName) {
-        this.loadingManager.showError(tempResult.error || 'Failed to determine printer type', 4000);
-        return { success: false, error: tempResult.error || 'Failed to determine printer type' };
+      const identity = await this.connectionService.identifyPrinter(discoveredPrinter);
+      if (!identity.success) {
+        this.loadingManager.showError(identity.error || 'Failed to determine printer type', 4000);
+        return { success: false, error: identity.error || 'Failed to determine printer type' };
       }
 
-      // Step 2: Detect printer family and requirements.
-      // Prefer the authoritative USB product ID from discovery; fall back to the
-      // (user-mutable) typeName for manual IP connections that carry no product ID.
-      const familyInfo = detectPrinterFamilyFromId(discoveredPrinter.productId, tempResult.typeName);
-      const clientType = determineClientType(familyInfo.is5MFamily);
+      // Step 2: Requirements follow from the model family
+      const modelType: PrinterModelId = identity.modelId;
+      const is5MFamily = isModernModel(modelType);
+      const clientType = determineClientType(is5MFamily);
 
       this.emit('printer-type-detected', {
-        typeName: tempResult.typeName,
-        familyInfo,
+        typeName: identity.typeName,
+        modelId: modelType,
         clientType,
       });
 
-      // Extract printer name early for better user experience in dialogs
-      const realPrinterName =
-        tempResult.printerInfo?.Name && typeof tempResult.printerInfo.Name === 'string'
-          ? tempResult.printerInfo.Name
-          : discoveredPrinter.name;
-
       // Step 3: Extract and validate printer information
       this.loadingManager.updateMessage('Processing printer details...');
-      const modelType = detectPrinterModelTypeFromId(discoveredPrinter.productId, tempResult.typeName);
-
-      // Extract serial number from temporary connection if not already present
-      let serialNumber = discoveredPrinter.serialNumber;
-      if (!serialNumber && tempResult.printerInfo?.SerialNumber) {
-        serialNumber = tempResult.printerInfo.SerialNumber as string;
-        console.log('Extracted serial number from temporary connection:', serialNumber);
-      }
-
-      // Use the real printer name we extracted earlier
-      const printerName = realPrinterName;
-      if (printerName !== discoveredPrinter.name) {
-        console.log('Using real printer name from temporary connection:', printerName);
-      }
+      const printerName = identity.name || discoveredPrinter.name;
+      let serialNumber = discoveredPrinter.serialNumber || identity.serialNumber || '';
 
       // Fallback for serial number if still missing
       if (!serialNumber || serialNumber.trim() === '') {
@@ -645,7 +611,6 @@ export class ConnectionFlowManager extends EventEmitter {
       // older build) must be ignored — honoring it routes the connection to the
       // dead port 8899 and hangs. Coerce it off and heal the saved record below.
       const forceLegacyMode = isHttpOnlyModel(modelType) ? false : (existingPrinter?.forceLegacyMode ?? false);
-      const resolvedClientType = forceLegacyMode ? 'legacy' : clientType;
 
       // Step 4: Handle check code requirements
       let checkCode = getDefaultCheckCode();
@@ -655,12 +620,12 @@ export class ConnectionFlowManager extends EventEmitter {
         console.log('Using check code supplied with the connection request');
         checkCode = options.checkCodeOverride;
       } else if (savedCheckCode) {
-        console.log('Using saved check code for known printer:', realPrinterName);
+        console.log('Using saved check code for known printer:', printerName);
         checkCode = savedCheckCode;
-      } else if (shouldPromptForCheckCode(familyInfo.is5MFamily, undefined, forceLegacyMode)) {
+      } else if (shouldPromptForCheckCode(is5MFamily, undefined, forceLegacyMode)) {
         this.loadingManager.hide();
 
-        const promptedCheckCode = await this.promptForCheckCode(realPrinterName);
+        const promptedCheckCode = await this.promptForCheckCode(printerName);
         if (!promptedCheckCode) {
           this.loadingManager.showError('Printer pairing cancelled', 2000);
           return { success: false, error: 'Connection cancelled by user' };
@@ -687,21 +652,14 @@ export class ConnectionFlowManager extends EventEmitter {
         ipAddress: discoveredPrinter.ipAddress,
       });
 
-      // Step 5: Establish final connection using updated printer information
+      // Step 5: Connect through ff-api (verifies the check code, picks the family backend)
       this.loadingManager.updateMessage('Establishing final connection...');
-      const connectionResult = await this.connectionService.establishFinalConnection(
-        updatedDiscoveredPrinter, // Use the updated printer info with correct serial number
-        tempResult.typeName,
-        familyInfo.is5MFamily,
+      const backend = await this.connectionService.establishFinalConnection(updatedDiscoveredPrinter, modelType, {
         checkCode,
         forceLegacyMode,
-        modelType
-      );
-
-      if (!connectionResult) {
-        this.loadingManager.showError('Failed to establish final connection', 4000);
-        return { success: false, error: 'Failed to establish final connection' };
-      }
+      });
+      // The connected backend is the authority on the model (it re-reads the PID on /detail).
+      const resolvedModelType: PrinterModelId = backend.model;
 
       // Step 6: Save printer details
       this.loadingManager.updateMessage('Saving printer details...');
@@ -724,9 +682,9 @@ export class ConnectionFlowManager extends EventEmitter {
         IPAddress: discoveredPrinter.ipAddress,
         SerialNumber: serialNumber,
         CheckCode: checkCode,
-        ClientType: resolvedClientType,
-        printerModel: tempResult.typeName,
-        modelType,
+        ClientType: backend.family === 'legacy' ? 'legacy' : 'new',
+        printerModel: getModelDisplayName(resolvedModelType),
+        modelType: resolvedModelType,
         commandPort: updatedDiscoveredPrinter.commandPort,
         httpPort: updatedDiscoveredPrinter.eventPort,
       });
@@ -745,19 +703,10 @@ export class ConnectionFlowManager extends EventEmitter {
       console.log(`Created context ${contextId} for printer ${printerDetails.Name}`);
 
       // Step 8: Update connection state for this context
-      this.connectionStateManager.setConnected(
-        contextId,
-        printerDetails,
-        connectionResult.primaryClient,
-        connectionResult.secondaryClient
-      );
+      this.connectionStateManager.setConnected(contextId, printerDetails, backend);
 
       // Step 9: Initialize backend for this context
-      await this.backendManager.initializeBackend(contextId, {
-        printerDetails,
-        primaryClient: connectionResult.primaryClient,
-        secondaryClient: connectionResult.secondaryClient,
-      });
+      await this.backendManager.initializeBackend(contextId, { printerDetails, api: backend });
 
       // Step 10: Switch to the new context
       this.contextManager.switchContext(contextId);
@@ -775,7 +724,7 @@ export class ConnectionFlowManager extends EventEmitter {
       return {
         success: true,
         printerDetails,
-        clientInstance: connectionResult.primaryClient,
+        clientInstance: backend,
       };
     } catch (error) {
       const errorMessage = getConnectionErrorMessage(error);
@@ -885,9 +834,7 @@ export class ConnectionFlowManager extends EventEmitter {
    * types the printer from that ID and skips the legacy TCP probe entirely — which
    * is also why the serial number has to come from the user in that case.
    */
-  public async connectDirectlyToIP(
-    target: string | ManualConnectResult
-  ): Promise<ConnectionResult> {
+  public async connectDirectlyToIP(target: string | ManualConnectResult): Promise<ConnectionResult> {
     const details: ManualConnectResult =
       typeof target === 'string' ? { ipAddress: target, printerType: 'legacy' } : target;
     const { ipAddress, printerType, serialNumber, checkCode } = details;
@@ -895,10 +842,10 @@ export class ConnectionFlowManager extends EventEmitter {
     try {
       this.loadingManager.show({ message: `Connecting to printer at ${ipAddress}...`, canCancel: false });
 
-      // A named modern model resolves to a product ID, which makes the connection
-      // flow type the printer from that ID instead of probing it over TCP. Legacy
-      // (and bare-IP) connections carry no product ID and are still probed.
-      const productId = getManualConnectProductId(printerType);
+      // A named modern model is passed as its ff-api model ID, so the connection flow
+      // does not probe it over TCP. Legacy (and bare-IP) connections carry no model and
+      // are still probed.
+      const modelId = getManualConnectModelId(printerType);
 
       const mockDiscoveredPrinter: DiscoveredPrinter = {
         name: `Printer at ${ipAddress}`, // Temporary name, replaced once identified
@@ -908,13 +855,13 @@ export class ConnectionFlowManager extends EventEmitter {
         // blank and take it from the probe.
         serialNumber: serialNumber ?? '',
         model: undefined,
-        productId,
+        modelId,
       };
 
-      console.log('Starting direct connection to:', { ipAddress, printerType, productId });
+      console.log('Starting direct connection to:', { ipAddress, printerType, modelId });
 
       // Use the standard connection flow which will:
-      // 1. Type the printer (from the product ID, or the TCP probe when absent)
+      // 1. Type the printer (from the model ID, or the TCP probe when absent)
       // 2. Resolve the final name and serial number
       // 3. Establish the final connection with the correct details
       return await this.connectToPrinter(mockDiscoveredPrinter, { checkCodeOverride: checkCode });
@@ -954,7 +901,7 @@ export class ConnectionFlowManager extends EventEmitter {
 
     try {
       // Ensure per-printer settings have defaults using centralized utility
-      const detailsWithDefaults = applyPerPrinterDefaults(details);
+      let detailsWithDefaults: PrinterDetails = applyPerPrinterDefaults(details);
 
       // If we added defaults, save them back to printer_details.json
       if (hasMissingDefaults(details)) {
@@ -962,12 +909,9 @@ export class ConnectionFlowManager extends EventEmitter {
         console.log(`Initialized default per-printer settings for ${detailsWithDefaults.Name}`);
       }
 
-      // HTTP-only models (Creator 5 / 5 Pro) can't use legacy mode — ignore a stale
-      // forceLegacyMode flag so we don't route them to the dead TCP port and hang.
-      const httpOnly =
-        isHttpOnlyModel(detailsWithDefaults.modelType ?? detectPrinterModelType(detailsWithDefaults.printerModel));
-      const forceLegacyMode = httpOnly ? false : (detailsWithDefaults.forceLegacyMode ?? false);
-      const familyInfo = detectPrinterFamily(detailsWithDefaults.printerModel);
+      // Saved printers store the resolved model. Older saves only have the model name.
+      const savedModel: PrinterModelId =
+        detailsWithDefaults.modelType ?? detectPrinterModelType(detailsWithDefaults.printerModel);
 
       // Create a mock discovered printer for connection establishment
       const discoveredPrinter: DiscoveredPrinter = {
@@ -975,23 +919,25 @@ export class ConnectionFlowManager extends EventEmitter {
         ipAddress: detailsWithDefaults.IPAddress,
         serialNumber: detailsWithDefaults.SerialNumber,
         model: detailsWithDefaults.printerModel,
+        modelId: savedModel,
         commandPort: detailsWithDefaults.commandPort,
         eventPort: detailsWithDefaults.httpPort,
       };
 
-      // Establish connection. Prefer the saved (immutable) modelType so HTTP-only
-      // models reconnect over HTTP without attempting the dead legacy TCP channel.
-      const connectionResult = await this.connectionService.establishFinalConnection(
-        discoveredPrinter,
-        detailsWithDefaults.printerModel,
-        familyInfo.is5MFamily,
-        detailsWithDefaults.CheckCode,
-        forceLegacyMode,
-        detailsWithDefaults.modelType
-      );
+      // The service drops force-legacy for HTTP-only models (they have no TCP server).
+      const backend = await this.connectionService.establishFinalConnection(discoveredPrinter, savedModel, {
+        checkCode: detailsWithDefaults.CheckCode,
+        forceLegacyMode: detailsWithDefaults.forceLegacyMode ?? false,
+      });
 
-      if (!connectionResult) {
-        throw new Error('Failed to establish connection');
+      // Keep the stored model current (an old save, or a model the PID corrected).
+      if (!detailsWithDefaults.forceLegacyMode && backend.model !== detailsWithDefaults.modelType) {
+        detailsWithDefaults = {
+          ...detailsWithDefaults,
+          modelType: backend.model,
+          printerModel: getModelDisplayName(backend.model),
+        };
+        await this.savedPrinterService.savePrinter(detailsWithDefaults);
       }
 
       // Create printer context
@@ -1000,19 +946,10 @@ export class ConnectionFlowManager extends EventEmitter {
       console.log(`Created context ${contextId} for saved printer ${details.Name}`);
 
       // Update connection state for this context
-      this.connectionStateManager.setConnected(
-        contextId,
-        detailsWithDefaults,
-        connectionResult.primaryClient,
-        connectionResult.secondaryClient
-      );
+      this.connectionStateManager.setConnected(contextId, detailsWithDefaults, backend);
 
       // Initialize backend for this context
-      await this.backendManager.initializeBackend(contextId, {
-        printerDetails: detailsWithDefaults,
-        primaryClient: connectionResult.primaryClient,
-        secondaryClient: connectionResult.secondaryClient,
-      });
+      await this.backendManager.initializeBackend(contextId, { printerDetails: detailsWithDefaults, api: backend });
 
       // Switch to the new context
       this.contextManager.switchContext(contextId);
@@ -1026,7 +963,7 @@ export class ConnectionFlowManager extends EventEmitter {
       return {
         success: true,
         printerDetails: detailsWithDefaults,
-        clientInstance: connectionResult.primaryClient,
+        clientInstance: backend,
       };
     } catch (error) {
       const errorMessage = getConnectionErrorMessage(error);
@@ -1067,22 +1004,13 @@ export class ConnectionFlowManager extends EventEmitter {
     return await this.discoveryService.scanNetwork();
   }
 
-  /** Get current printer client instance (primary) */
-  public getCurrentClient(): FiveMClient | FlashForgeClient | null {
+  /** Get the ff-api backend of the active context */
+  public getCurrentBackend(): PrinterBackend | null {
     const activeContextId = this.contextManager.getActiveContextId();
     if (!activeContextId) {
       return null;
     }
-    return this.connectionStateManager.getPrimaryClient(activeContextId);
-  }
-
-  /** Get secondary client instance */
-  public getSecondaryClient(): FlashForgeClient | null {
-    const activeContextId = this.contextManager.getActiveContextId();
-    if (!activeContextId) {
-      return null;
-    }
-    return this.connectionStateManager.getSecondaryClient(activeContextId);
+    return this.connectionStateManager.getBackend(activeContextId);
   }
 
   /** Get current printer details */
@@ -1226,7 +1154,7 @@ export class ConnectionFlowManager extends EventEmitter {
       ip: string;
       type: PrinterClientType;
       checkCode?: string;
-      productId?: number;
+      modelId?: PrinterModelId;
       serialNumber?: string;
     }>
   ): Promise<{ contextId: string; ip: string }[]> {
@@ -1236,10 +1164,9 @@ export class ConnectionFlowManager extends EventEmitter {
       try {
         console.log(`[Headless] Connecting directly to ${spec.ip} (${spec.type})`);
 
-        // Create mock discovered printer. A product ID (from a creator-5 /
-        // creator-5-pro TYPE token) makes the temporary connection type the printer
-        // from that ID and skip the legacy TCP probe — required for the HTTP-only
-        // Creator 5 series, which cannot answer it.
+        // Create mock discovered printer. A model hint (from a creator-5 / creator-5-pro
+        // TYPE token) names the model, so no TCP probe runs for the HTTP-only Creator 5
+        // series, which cannot answer it.
         const flowId = this.startFlow();
 
         const mockDiscoveredPrinter: DiscoveredPrinter = {
@@ -1248,66 +1175,49 @@ export class ConnectionFlowManager extends EventEmitter {
           // Supplied for models that skip the probe; otherwise resolved by it
           serialNumber: spec.serialNumber ?? '',
           model: undefined,
-          productId: spec.productId,
+          modelId: spec.modelId,
         };
 
-        // Determine if this is a 5M family printer
-        const is5MFamily = spec.type === 'new';
-
-        // Create temporary connection to get printer info
-        const tempResult = await this.connectionService.createTemporaryConnection(mockDiscoveredPrinter);
-        if (!tempResult.success || !tempResult.typeName) {
-          console.error(`[Headless] Failed to connect to ${spec.ip}: ${tempResult.error}`);
+        const identity = await this.connectionService.identifyPrinter(mockDiscoveredPrinter);
+        if (!identity.success) {
+          console.error(`[Headless] Failed to identify ${spec.ip}: ${identity.error}`);
           this.endFlow(flowId);
           continue;
         }
 
-        // Extract printer information
-        const printerName =
-          tempResult.printerInfo?.Name && typeof tempResult.printerInfo.Name === 'string'
-            ? tempResult.printerInfo.Name
-            : `Printer at ${spec.ip}`;
-
-        const serialNumber =
-          tempResult.printerInfo?.SerialNumber && typeof tempResult.printerInfo.SerialNumber === 'string'
-            ? tempResult.printerInfo.SerialNumber
-            : `Unknown-${Date.now()}`;
-
-        // Prefer the authoritative product ID when the TYPE token supplied one
-        const modelType = detectPrinterModelTypeFromId(spec.productId, tempResult.typeName);
+        const printerName = identity.name || `Printer at ${spec.ip}`;
+        const serialNumber = spec.serialNumber || identity.serialNumber || `Unknown-${Date.now()}`;
 
         // Preserve existing saved printer settings if available
         const existingPrinter = this.savedPrinterService.getSavedPrinter(serialNumber);
-        const forceLegacyMode = existingPrinter?.forceLegacyMode ?? false;
 
         // Use explicit check code, fallback to saved value, then default
         const checkCode = spec.checkCode || existingPrinter?.CheckCode || getDefaultCheckCode();
+        // A "legacy" spec never uses the HTTP API, whatever the probe reports.
+        const forceLegacyMode = spec.type === 'legacy' || (existingPrinter?.forceLegacyMode ?? false);
 
-        // Update discovered printer with real info
         const updatedDiscoveredPrinter: DiscoveredPrinter = {
           name: printerName,
           ipAddress: spec.ip,
-          serialNumber: serialNumber,
-          model: tempResult.typeName,
-          productId: spec.productId,
+          serialNumber,
+          model: identity.typeName,
+          modelId: identity.modelId,
         };
 
-        // Establish final connection. Passing the resolved model type is what routes
-        // the HTTP-only Creator 5 series away from the dead legacy TCP path.
-        const connectionResult = await this.connectionService.establishFinalConnection(
-          updatedDiscoveredPrinter,
-          tempResult.typeName,
-          is5MFamily,
-          checkCode,
-          forceLegacyMode,
-          modelType
-        );
-
-        if (!connectionResult) {
-          console.error(`[Headless] Failed to establish connection to ${spec.ip}`);
+        let backend: PrinterBackend;
+        try {
+          backend = await this.connectionService.establishFinalConnection(updatedDiscoveredPrinter, identity.modelId, {
+            checkCode,
+            forceLegacyMode: forceLegacyMode && isModernModel(identity.modelId),
+          });
+        } catch (error) {
+          console.error(`[Headless] Failed to establish connection to ${spec.ip}:`, error);
           this.endFlow(flowId);
           continue;
         }
+
+        // The backend resolved the model from the printer itself (PID on /detail).
+        const resolvedModelType: PrinterModelId = backend.model;
 
         // Save printer details - spread existing settings to preserve all per-printer preferences
         // Apply defaults for any missing per-printer settings using centralized utility
@@ -1319,9 +1229,9 @@ export class ConnectionFlowManager extends EventEmitter {
           IPAddress: spec.ip,
           SerialNumber: serialNumber,
           CheckCode: checkCode,
-          ClientType: forceLegacyMode ? 'legacy' : spec.type,
-          printerModel: tempResult.typeName,
-          modelType,
+          ClientType: backend.family === 'legacy' ? 'legacy' : 'new',
+          printerModel: getModelDisplayName(resolvedModelType),
+          modelType: resolvedModelType,
           commandPort: updatedDiscoveredPrinter.commandPort,
           httpPort: updatedDiscoveredPrinter.eventPort,
         });
@@ -1334,19 +1244,10 @@ export class ConnectionFlowManager extends EventEmitter {
         this.updateFlowContext(flowId, contextId);
 
         // Update connection state
-        this.connectionStateManager.setConnected(
-          contextId,
-          printerDetails,
-          connectionResult.primaryClient,
-          connectionResult.secondaryClient
-        );
+        this.connectionStateManager.setConnected(contextId, printerDetails, backend);
 
         // Initialize backend
-        await this.backendManager.initializeBackend(contextId, {
-          printerDetails,
-          primaryClient: connectionResult.primaryClient,
-          secondaryClient: connectionResult.secondaryClient,
-        });
+        await this.backendManager.initializeBackend(contextId, { printerDetails, api: backend });
 
         // Ensure this context becomes active so WebUI routes operate correctly
         this.contextManager.switchContext(contextId);

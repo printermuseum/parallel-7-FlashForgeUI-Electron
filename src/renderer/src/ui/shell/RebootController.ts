@@ -19,7 +19,7 @@
  * - RebootController: overlay state machine for a single reboot lifecycle.
  */
 
-import type { RebootStatusPayload } from '@shared/types/printer-power.js';
+import type { RebootStatusPayload } from '@ghosttypes/ff-api';
 
 /** Callbacks into ShellController to claim/release the shared overlay. */
 export interface RebootOverlayHost {
@@ -136,18 +136,10 @@ export class RebootController {
         this.render('loading', message || `Rebooting ${this.printerName}...`, 'none');
         break;
       case 'reconnecting':
-        this.render(
-          'loading',
-          message || `Waiting for ${this.printerName} to come back online...`,
-          'none'
-        );
+        this.render('loading', message || `Waiting for ${this.printerName} to come back online...`, 'none');
         break;
       case 'reconnecting-services':
-        this.render(
-          'loading',
-          message || `Reconnecting services for ${this.printerName}...`,
-          'none'
-        );
+        this.render('loading', message || `Reconnecting services for ${this.printerName}...`, 'none');
         break;
       case 'success':
         this.render('success', message || `${this.printerName} is back online`, 'none');

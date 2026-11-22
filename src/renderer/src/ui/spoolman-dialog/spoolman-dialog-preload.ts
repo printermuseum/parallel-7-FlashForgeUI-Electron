@@ -5,7 +5,7 @@
  * Provides methods for searching spools and selecting spools through the main process.
  */
 
-import type { ActiveSpoolData, SpoolResponse, SpoolSearchQuery } from '@shared/types/spoolman.js';
+import type { ActiveSpoolData, SpoolResponse, SpoolSearchQuery } from '@ghosttypes/ff-api';
 import { contextBridge, ipcRenderer } from 'electron';
 
 const spoolmanDialogAPI = {

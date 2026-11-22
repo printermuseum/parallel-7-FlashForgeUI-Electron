@@ -10,14 +10,14 @@
  * 3. POST /jobs/upload/cancel - handle in, scratch file dropped
  *
  * Staging deliberately happens up front (while the dialog shows "Parsing file")
- * so the start call has a real path for `uploadFileAD5X` / `startJob`, exactly
+ * so the start call has a real path for `uploadFile` / `startJob`, exactly
  * as the desktop handlers receive one.
  *
  * Key exports:
  * - registerJobUploadRoutes(): mounts the three endpoints on the API router
  */
 
-import type { AD5XMaterialMapping } from '@ghosttypes/ff-api';
+import type { MaterialMapping } from '@ghosttypes/ff-api';
 import { type ParseResult, parseSlicerFile } from '@parallel-7/slicer-meta';
 import type {
   JobUploadStageResponse,
@@ -36,12 +36,7 @@ import {
   JobUploadStartRequestSchema,
 } from '../../schemas/web-api.schemas.js';
 import type { AuthenticatedRequest } from '../auth-middleware.js';
-import {
-  discardStagedUpload,
-  getStagedUpload,
-  isAllowedJobFileName,
-  stageUpload,
-} from '../upload-staging.js';
+import { discardStagedUpload, getStagedUpload, isAllowedJobFileName, stageUpload } from '../upload-staging.js';
 import { type RouteDependencies, resolveContext, sendErrorResponse } from './route-helpers.js';
 
 /**
@@ -144,7 +139,7 @@ async function handleStageRequest(
  * Send a staged file to the printer.
  *
  * Mirrors the desktop split: material-station printers take the material-aware
- * 3MF path (`uploadFileAD5X`), everything else goes through `startJob` with a
+ * 3MF path (`uploadFile` with mappings), everything else goes through `startJob` with a
  * `filePath`, which uploads and optionally starts the job.
  */
 async function handleStartRequest(
@@ -188,12 +183,12 @@ async function handleStartRequest(
       }
 
       const result = hasMaterialStation
-        ? await deps.backendManager.uploadFileAD5X(
+        ? await deps.backendManager.uploadFile(
             contextResult.contextId,
             staged.filePath,
             startNow,
             autoLevel,
-            materialMappings as AD5XMaterialMapping[] | undefined
+            materialMappings as MaterialMapping[] | undefined
           )
         : await deps.backendManager.startJob(contextResult.contextId, {
             operation: 'start',

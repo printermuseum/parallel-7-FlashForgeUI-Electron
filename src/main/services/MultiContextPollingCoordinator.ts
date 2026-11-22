@@ -205,12 +205,9 @@ export class MultiContextPollingCoordinator extends EventEmitter {
     // Create a wrapper that adapts the context-aware backend to the polling service's interface
     // PrinterPollingService expects methods without contextId, so we bind the contextId here
     const backendWrapper = {
-      getPrinterStatus: async () => {
-        return await context.backend!.getPrinterStatus();
-      },
-      getMaterialStationStatus: async () => {
-        // Backend method is synchronous, wrap in Promise.resolve
-        return Promise.resolve(context.backend!.getMaterialStationStatus());
+      modelType: context.backend!.modelType,
+      getStatus: async () => {
+        return await context.backend!.getStatus();
       },
       getModelPreview: async () => {
         return await context.backend!.getModelPreview();

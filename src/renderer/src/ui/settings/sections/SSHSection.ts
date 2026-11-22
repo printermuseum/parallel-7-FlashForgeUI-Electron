@@ -9,7 +9,7 @@
  * calibration assistant, WebUI calibration routes).
  */
 
-import type { SSHSettingsResponse, SSHSettingsUpdate } from '@shared/types/ssh-settings.js';
+import type { SSHSettingsResponse, SSHSettingsUpdate } from '@ghosttypes/ff-api';
 
 /** Preload bridge for the SSH settings IPC surface. */
 export interface ISSHSettingsAPI {

@@ -12,7 +12,8 @@ import type { ConfigManager } from '../../../managers/ConfigManager.js';
 import type { ConnectionFlowManager } from '../../../managers/ConnectionFlowManager.js';
 import type { PrinterBackendManager } from '../../../managers/PrinterBackendManager.js';
 import type { PrinterContext, PrinterContextManager } from '../../../managers/PrinterContextManager.js';
-import type { BasePrinterBackend } from '../../../printer-backends/BasePrinterBackend.js';
+import type { PrinterBackendAdapter } from '../../../managers/PrinterBackendAdapter.js';
+import { describeBackendError, isClientSideBackendError } from '../../../managers/PrinterBackendAdapter.js';
 import type { SpoolmanIntegrationService } from '../../../services/SpoolmanIntegrationService.js';
 import type { AuthenticatedRequest } from '../auth-middleware.js';
 
@@ -47,7 +48,7 @@ export interface ContextResolutionOptions {
 export interface ResolvedContext {
   readonly contextId: string;
   readonly context: PrinterContext;
-  readonly backend?: BasePrinterBackend;
+  readonly backend?: PrinterBackendAdapter;
 }
 
 /**
@@ -97,7 +98,7 @@ export function resolveContext(
     };
   }
 
-  let backend: BasePrinterBackend | undefined;
+  let backend: PrinterBackendAdapter | undefined;
   if (options.requireBackendInstance) {
     backend = deps.backendManager.getBackendForContext(candidate) ?? undefined;
     if (!backend) {
@@ -132,6 +133,17 @@ export function sendErrorResponse<T extends { success: boolean; error?: string }
     error: message,
   } as T;
   return res.status(statusCode).json(payload);
+}
+
+/**
+ * Send the error of an ff-api backend call. An operation the printer does not support, or a
+ * bad parameter, is a 400 with the ff-api reason; anything else is a 500.
+ */
+export function sendBackendError<T extends { success: boolean; error?: string }>(
+  res: Response,
+  error: unknown
+): Response {
+  return sendErrorResponse<T>(res, isClientSideBackendError(error) ? 400 : 500, describeBackendError(error));
 }
 
 function normalizeContextId(value: unknown): string | undefined {

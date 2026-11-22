@@ -89,14 +89,14 @@ import { MultiContextPollingCoordinator } from '../MultiContextPollingCoordinato
 
 describe('MultiContextPollingCoordinator', () => {
   const backendA = {
-    getPrinterStatus: jest.fn().mockResolvedValue({ success: true }),
-    getMaterialStationStatus: jest.fn().mockReturnValue({ connected: true }),
+    modelType: 'ad5x',
+    getStatus: jest.fn().mockResolvedValue({ state: 'Ready' }),
     getModelPreview: jest.fn().mockResolvedValue('preview-a'),
     getJobThumbnail: jest.fn().mockResolvedValue('thumb-a'),
   };
   const backendB = {
-    getPrinterStatus: jest.fn().mockResolvedValue({ success: true }),
-    getMaterialStationStatus: jest.fn().mockReturnValue(null),
+    modelType: 'adventurer-5m',
+    getStatus: jest.fn().mockResolvedValue({ state: 'Ready' }),
     getModelPreview: jest.fn().mockResolvedValue('preview-b'),
     getJobThumbnail: jest.fn().mockResolvedValue('thumb-b'),
   };
@@ -145,7 +145,8 @@ describe('MultiContextPollingCoordinator', () => {
     expect(coordinator.isPollingForContext('context-1')).toBe(true);
     expect(coordinator.getActivePollingContexts()).toEqual(['context-1']);
     expect(coordinator.getActivePollingCount()).toBe(1);
-    expect(await (poller.backendManager as any).getPrinterStatus()).toEqual({ success: true });
+    expect(await (poller.backendManager as any).getStatus()).toEqual({ state: 'Ready' });
+    expect((poller.backendManager as any).modelType).toBe('ad5x');
     expect(await (poller.backendManager as any).getModelPreview()).toBe('preview-a');
     expect(await (poller.backendManager as any).getJobThumbnail('job.ffp')).toBe('thumb-a');
   });

@@ -7,7 +7,7 @@
  */
 
 import type { DeductionSummary, SpoolmanTrackedJobView } from './spoolman-tracking';
-import type { RebootStatusPayload } from './printer-power.js';
+import type { RebootStatusPayload } from '@ghosttypes/ff-api';
 
 // ============================================================================
 // AUTHENTICATION TYPES
@@ -147,6 +147,8 @@ export interface PrinterFeatures {
   hasMultiTool: boolean;
   /** Creator 5 Pro — gates the read-only TVOC air-quality display. */
   isCreator5Pro: boolean;
+  /** Raw G-code passthrough and homing (needs the TCP command channel). */
+  gcodeCommands?: { available: boolean };
 }
 
 export interface PrinterStatus {

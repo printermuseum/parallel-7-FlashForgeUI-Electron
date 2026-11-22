@@ -2,18 +2,15 @@
  * @fileoverview Filtration (AD5M Pro) control routes for the WebUI server.
  */
 
-import { FiveMClient } from '@ghosttypes/ff-api';
+import type { FiltrationMode } from '@ghosttypes/ff-api';
 import { StandardAPIResponse } from '@shared/types/web-api.types.js';
 import type { Response, Router } from 'express';
-import { toAppError } from '../../../utils/error.utils.js';
 import type { AuthenticatedRequest } from '../auth-middleware.js';
-import { type RouteDependencies, resolveContext, sendErrorResponse } from './route-helpers.js';
-
-type FiltrationAction = 'setExternalFiltrationOn' | 'setInternalFiltrationOn' | 'setFiltrationOff';
+import { type RouteDependencies, resolveContext, sendBackendError, sendErrorResponse } from './route-helpers.js';
 
 interface FiltrationRouteConfig {
   readonly path: string;
-  readonly action: FiltrationAction;
+  readonly mode: FiltrationMode;
   readonly successMessage: string;
 }
 
@@ -21,17 +18,17 @@ export function registerFiltrationRoutes(router: Router, deps: RouteDependencies
   const routes: readonly FiltrationRouteConfig[] = [
     {
       path: '/printer/filtration/external',
-      action: 'setExternalFiltrationOn',
+      mode: 'external',
       successMessage: 'External filtration enabled',
     },
     {
       path: '/printer/filtration/internal',
-      action: 'setInternalFiltrationOn',
+      mode: 'internal',
       successMessage: 'Internal filtration enabled',
     },
     {
       path: '/printer/filtration/off',
-      action: 'setFiltrationOff',
+      mode: 'off',
       successMessage: 'Filtration turned off',
     },
   ];
@@ -56,12 +53,7 @@ export function registerFiltrationRoutes(router: Router, deps: RouteDependencies
           return sendErrorResponse<StandardAPIResponse>(res, 400, 'Filtration control not available on this printer');
         }
 
-        const primaryClient = backend.getPrimaryClient();
-        if (!(primaryClient instanceof FiveMClient)) {
-          return sendErrorResponse<StandardAPIResponse>(res, 400, 'Filtration control requires new API client');
-        }
-
-        const result = await primaryClient.control[route.action]();
+        const result = await backend.api.setFiltration(route.mode);
         const response: StandardAPIResponse = {
           success: result,
           message: result ? route.successMessage : undefined,
@@ -69,8 +61,7 @@ export function registerFiltrationRoutes(router: Router, deps: RouteDependencies
         };
         return res.status(result ? 200 : 500).json(response);
       } catch (error) {
-        const appError = toAppError(error);
-        return sendErrorResponse<StandardAPIResponse>(res, 500, appError.message);
+        return sendBackendError<StandardAPIResponse>(res, error);
       }
     });
   });

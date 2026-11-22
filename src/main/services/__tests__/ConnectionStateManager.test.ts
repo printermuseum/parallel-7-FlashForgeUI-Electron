@@ -1,5 +1,5 @@
 /**
- * @fileoverview Tests for ConnectionStateManager state transitions, client cleanup,
+ * @fileoverview Tests for ConnectionStateManager state transitions, backend cleanup,
  * cancellation, and PrinterContextManager updates during connection changes.
  */
 
@@ -16,8 +16,7 @@ jest.mock('../../managers/PrinterContextManager.js', () => ({
 import { ConnectionStateManager } from '../ConnectionStateManager.js';
 
 describe('ConnectionStateManager', () => {
-  const primaryClient = { dispose: jest.fn() } as any;
-  const secondaryClient = { dispose: jest.fn() } as any;
+  const backend = { family: 'dual-api', dispose: jest.fn().mockResolvedValue(undefined) } as any;
   const printerDetails = {
     Name: 'Printer One',
     IPAddress: '192.168.1.25',
@@ -60,7 +59,7 @@ describe('ConnectionStateManager', () => {
     const initialConnectedAt = connectingState.lastConnected;
 
     jest.setSystemTime(new Date('2026-03-04T10:00:30.000Z'));
-    manager.setConnected('context-1', printerDetails, primaryClient, secondaryClient);
+    manager.setConnected('context-1', printerDetails, backend);
 
     const connectedState = manager.getState('context-1');
     expect(mockContextManager.updateConnectionState).toHaveBeenLastCalledWith('context-1', 'connected');
@@ -73,14 +72,13 @@ describe('ConnectionStateManager', () => {
       lastConnected: initialConnectedAt,
     });
     expect(manager.isConnected('context-1')).toBe(true);
-    expect(manager.getPrimaryClient('context-1')).toBe(primaryClient);
-    expect(manager.getSecondaryClient('context-1')).toBe(secondaryClient);
+    expect(manager.getBackend('context-1')).toBe(backend);
     expect(manager.getCurrentDetails('context-1')).toBe(printerDetails);
     expect(manager.isDualAPI('context-1')).toBe(true);
     expect(manager.getConnectionStatus('context-1')).toBe('Connected to Printer One');
   });
 
-  it('reports durations and clears contexts after client disposal', async () => {
+  it('reports durations and clears contexts after backend disposal', async () => {
     const manager = ConnectionStateManager.getInstance();
     const disposedSpy = jest.fn();
     manager.on('clients-disposed', disposedSpy);
@@ -89,15 +87,14 @@ describe('ConnectionStateManager', () => {
       name: 'Printer One',
       ipAddress: '192.168.1.25',
     });
-    manager.setConnected('context-1', printerDetails, primaryClient, secondaryClient);
+    manager.setConnected('context-1', printerDetails, backend);
 
     jest.setSystemTime(new Date('2026-03-04T10:01:45.000Z'));
     expect(manager.getConnectionDuration('context-1')).toBe(105);
 
     await manager.clearContext('context-1');
 
-    expect(primaryClient.dispose).toHaveBeenCalled();
-    expect(secondaryClient.dispose).toHaveBeenCalled();
+    expect(backend.dispose).toHaveBeenCalled();
     expect(disposedSpy).toHaveBeenCalledWith({ contextId: 'context-1' });
     expect(mockContextManager.updateConnectionState).toHaveBeenLastCalledWith('context-1', 'disconnected');
     expect(manager.isConnected('context-1')).toBe(false);
@@ -111,8 +108,11 @@ describe('ConnectionStateManager', () => {
     expect(manager.getConnectionDuration('missing-context')).toBe(0);
     expect(manager.getConnectionStatus('missing-context')).toBe('Disconnected');
 
-    manager.setConnected('context-1', printerDetails, primaryClient);
-    manager.setConnected('context-2', { ...printerDetails, Name: 'Printer Two' }, { dispose: jest.fn() } as any);
+    manager.setConnected('context-1', printerDetails, backend);
+    manager.setConnected('context-2', { ...printerDetails, Name: 'Printer Two' }, {
+      family: 'legacy',
+      dispose: jest.fn().mockResolvedValue(undefined),
+    } as any);
 
     await manager.clearAll();
 

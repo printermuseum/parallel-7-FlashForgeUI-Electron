@@ -22,8 +22,6 @@ export type {
   BackendCapabilities,
   BackendEvent,
   BackendEventType,
-  BackendFactoryOptions,
-  BackendInitOptions,
   BackendOperationContext,
   BackendStatus,
   BaseJobInfo,
@@ -37,7 +35,6 @@ export type {
   JobStartParams,
   JobStartResult,
   PrinterModelType,
-  StatusResult,
 } from './backend-operations.js';
 // Feature types
 export type {
@@ -45,14 +42,8 @@ export type {
   FeatureAvailabilityResult,
   FeatureDisableReason,
   FeatureOverrideSettings,
-  FiltrationFeature,
-  GCodeCommandFeature,
-  JobManagementFeature,
-  LEDControlFeature,
   MaterialSlotInfo,
-  MaterialStationFeature,
   MaterialStationStatus,
   PrinterFeatureSet,
   PrinterFeatureType,
-  StatusMonitoringFeature,
 } from './printer-features.js';

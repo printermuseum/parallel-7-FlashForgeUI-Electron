@@ -18,7 +18,7 @@
  * during the printer connection workflow to present available printers to the user.
  */
 
-import { type DiscoveredPrinter as FFDiscoveredPrinter, PrinterDiscovery } from '@ghosttypes/ff-api';
+import { type DiscoveredPrinter as FFDiscoveredPrinter, getModelSpec, PrinterDiscovery } from '@ghosttypes/ff-api';
 import { DiscoveredPrinter } from '@shared/types/printer.js';
 import { EventEmitter } from 'events';
 
@@ -75,7 +75,9 @@ export class PrinterDiscoveryService extends EventEmitter {
         eventPort: printer.eventPort,
         productId: printer.productId,
         productType: printer.productType,
-        model: 'Unknown', // Will be determined during connection
+        // ff-api discovery resolves the model (USB product ID first, then the name).
+        modelId: printer.model,
+        model: printer.model === 'unknown' ? 'Unknown' : getModelSpec(printer.model).displayName,
         status: 'Discovered',
       }));
 
@@ -117,7 +119,8 @@ export class PrinterDiscoveryService extends EventEmitter {
           eventPort: matchingPrinter.eventPort,
           productId: matchingPrinter.productId,
           productType: matchingPrinter.productType,
-          model: 'Unknown',
+          modelId: matchingPrinter.model,
+          model: matchingPrinter.model === 'unknown' ? 'Unknown' : getModelSpec(matchingPrinter.model).displayName,
           status: 'Discovered',
         };
 

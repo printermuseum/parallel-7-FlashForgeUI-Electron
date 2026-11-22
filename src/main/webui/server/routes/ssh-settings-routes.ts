@@ -19,7 +19,7 @@
  */
 
 import type { Response, Router } from 'express';
-import { SSH_DEFAULTS, type SSHSettingsUpdate } from '@shared/types/ssh-settings.js';
+import { SSH_DEFAULTS, type SSHSettingsUpdate } from '@ghosttypes/ff-api';
 import { getSSHSettingsService } from '../../../services/SSHSettingsService.js';
 import { toAppError } from '../../../utils/error.utils.js';
 import type { AuthenticatedRequest } from '../auth-middleware.js';

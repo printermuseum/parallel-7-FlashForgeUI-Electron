@@ -18,9 +18,9 @@ import type {
   PrinterContextInfo,
 } from '@shared/types/PrinterContext.js';
 import { PrinterDetails } from '@shared/types/printer.js';
-import type { ActiveSpoolData } from '@shared/types/spoolman.js';
+import type { ActiveSpoolData } from '@ghosttypes/ff-api';
 import { EventEmitter } from 'events';
-import type { BasePrinterBackend } from '../printer-backends/BasePrinterBackend.js';
+import type { PrinterBackendAdapter } from './PrinterBackendAdapter.js';
 import type { PrinterNotificationCoordinator } from '../services/notifications/PrinterNotificationCoordinator.js';
 import type { PrinterPollingService } from '../services/PrinterPollingService.js';
 import { getSpoolmanIntegrationService } from '../services/SpoolmanIntegrationService.js';
@@ -40,7 +40,7 @@ export interface PrinterContext {
   printerDetails: PrinterDetails;
 
   /** Active backend instance (null if not connected) */
-  backend: BasePrinterBackend | null;
+  backend: PrinterBackendAdapter | null;
 
   /** Current connection state */
   connectionState: ContextConnectionState;
@@ -318,7 +318,7 @@ export class PrinterContextManager extends EventEmitter {
    * @param contextId - Context to update
    * @param backend - Backend instance or null
    */
-  public updateBackend(contextId: string, backend: BasePrinterBackend | null): void {
+  public updateBackend(contextId: string, backend: PrinterBackendAdapter | null): void {
     const context = this.contexts.get(contextId);
     if (context) {
       context.backend = backend;

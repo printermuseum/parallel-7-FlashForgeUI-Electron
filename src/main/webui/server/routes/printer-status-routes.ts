@@ -17,47 +17,6 @@ import { toAppError } from '../../../utils/error.utils.js';
 import type { AuthenticatedRequest } from '../auth-middleware.js';
 import { type RouteDependencies, resolveContext, sendErrorResponse } from './route-helpers.js';
 
-interface ExtendedPrinterStatus {
-  readonly printerState: string;
-  readonly bedTemperature: number;
-  readonly nozzleTemperature: number;
-  readonly progress: number;
-  readonly currentJob?: string;
-  readonly estimatedTime?: number;
-  readonly remainingTime?: number;
-  readonly currentLayer?: number;
-  readonly totalLayers?: number;
-  readonly bedTargetTemperature?: number;
-  readonly nozzleTargetTemperature?: number;
-  readonly printDuration?: number;
-  readonly machineInfo?: {
-    readonly PrintBed?: {
-      readonly set?: number;
-    };
-    readonly Extruder?: {
-      readonly set?: number;
-    };
-  };
-  readonly filtration?: {
-    readonly mode?: 'external' | 'internal' | 'none';
-  };
-  readonly estimatedRightLen?: number;
-  readonly estimatedRightWeight?: number;
-  readonly cumulativeFilament?: number;
-  readonly cumulativePrintTime?: number;
-  readonly printEta?: string;
-  /** Library completion timestamp (raw backend value). Serialized to ISO for the response. */
-  readonly completionTime?: Date | null;
-  // Creator 5 series (multi-tool) fields surfaced by Creator5Backend.getAdditionalStatusFields.
-  // Raw ff-api Temperature entries use `set` (not `target`) for the target reading.
-  readonly toolTemps?: ReadonlyArray<{ readonly current: number; readonly set: number }>;
-  readonly chamberTemp?: number;
-  readonly chamberTargetTemp?: number;
-  readonly hasChamberControl?: boolean;
-  readonly isCreator5Pro?: boolean;
-  readonly tvoc?: number;
-}
-
 export function registerPrinterStatusRoutes(router: Router, deps: RouteDependencies): void {
   router.get('/printer/status', async (req: AuthenticatedRequest, res: Response) => {
     try {
@@ -68,101 +27,50 @@ export function registerPrinterStatusRoutes(router: Router, deps: RouteDependenc
 
       const { contextId } = contextResult;
       const statusResult = await deps.backendManager.getPrinterStatus(contextId);
+      const snapshot = statusResult.snapshot;
 
-      if (!statusResult.success || !statusResult.status) {
+      if (!statusResult.success || !snapshot) {
         return sendErrorResponse<PrinterStatusResponse>(res, 500, statusResult.error || 'Failed to get printer status');
       }
 
-      let bedTargetTemp = 0;
-      let nozzleTargetTemp = 0;
-      let filtrationMode: 'external' | 'internal' | 'none' = 'none';
-      let estimatedWeight: number | undefined;
-      let estimatedLength: number | undefined;
-      let timeElapsed: number | undefined;
-      let elapsedTimeSeconds: number | undefined;
-      let formattedEta: string | undefined;
-      let completionTime: string | null | undefined;
-      let cumulativeFilament: number | undefined;
-      let cumulativePrintTime: number | undefined;
-      let toolTemps: Array<{ current: number; target: number }> | undefined;
-      let chamberTemperature: number | undefined;
-      let chamberTargetTemperature: number | undefined;
-      let hasChamberControl: boolean | undefined;
-      let isCreator5Pro: boolean | undefined;
-      let tvocLevel: number | undefined;
-
-      if (isExtendedPrinterStatus(statusResult.status)) {
-        bedTargetTemp = statusResult.status.bedTargetTemperature || statusResult.status.machineInfo?.PrintBed?.set || 0;
-        nozzleTargetTemp =
-          statusResult.status.nozzleTargetTemperature || statusResult.status.machineInfo?.Extruder?.set || 0;
-
-        filtrationMode = statusResult.status.filtration?.mode || 'none';
-        estimatedWeight = statusResult.status.estimatedRightWeight;
-        estimatedLength = statusResult.status.estimatedRightLen
-          ? statusResult.status.estimatedRightLen / 1000
-          : undefined;
-        // printDuration is raw seconds — convert to minutes for consistency with WebSocket path
-        timeElapsed =
-          statusResult.status.printDuration !== undefined
-            ? Math.round(statusResult.status.printDuration / 60)
-            : undefined;
-        elapsedTimeSeconds = statusResult.status.printDuration;
-        formattedEta = statusResult.status.printEta;
-        completionTime = statusResult.status.completionTime
-          ? new Date(statusResult.status.completionTime).toISOString()
-          : null;
-
-        if ('cumulativeFilament' in statusResult.status) {
-          cumulativeFilament = statusResult.status.cumulativeFilament as number;
-        }
-        if ('cumulativePrintTime' in statusResult.status) {
-          cumulativePrintTime = statusResult.status.cumulativePrintTime as number;
-        }
-
-        // Creator 5 series (multi-tool) fields — present only on Creator5Backend.
-        if (statusResult.status.toolTemps && statusResult.status.toolTemps.length > 0) {
-          toolTemps = statusResult.status.toolTemps.map((tool) => ({
-            current: Math.round(tool.current),
-            target: Math.round(tool.set),
-          }));
-        }
-        if (statusResult.status.hasChamberControl) {
-          hasChamberControl = true;
-          chamberTemperature = Math.round(statusResult.status.chamberTemp ?? 0);
-          chamberTargetTemperature = Math.round(statusResult.status.chamberTargetTemp ?? 0);
-        }
-        isCreator5Pro = statusResult.status.isCreator5Pro;
-        tvocLevel = statusResult.status.tvoc;
-      }
-
+      // Same field meanings as the WebSocket status payload (WebSocketManager).
+      const job = snapshot.job;
+      const progress = job?.progress;
+      const chamber = snapshot.temperatures.chamber;
       const response: PrinterStatusResponse = {
         success: true,
         status: {
-          printerState: statusResult.status.printerState,
-          bedTemperature: statusResult.status.bedTemperature,
-          bedTargetTemperature: bedTargetTemp,
-          nozzleTemperature: statusResult.status.nozzleTemperature,
-          nozzleTargetTemperature: nozzleTargetTemp,
-          progress: statusResult.status.progress,
-          currentLayer: statusResult.status.currentLayer ?? 0,
-          totalLayers: statusResult.status.totalLayers ?? 0,
-          jobName: statusResult.status.currentJob || null,
-          timeElapsed,
-          timeRemaining: statusResult.status.remainingTime,
-          filtrationMode,
-          estimatedWeight,
-          estimatedLength,
-          cumulativeFilament,
-          cumulativePrintTime,
-          formattedEta,
-          completionTime,
-          elapsedTimeSeconds,
-          toolTemps,
-          chamberTemperature,
-          chamberTargetTemperature,
-          hasChamberControl,
-          isCreator5Pro,
-          tvocLevel,
+          printerState: snapshot.state,
+          bedTemperature: Math.round(snapshot.temperatures.bed.current),
+          bedTargetTemperature: Math.round(snapshot.temperatures.bed.target),
+          nozzleTemperature: Math.round(snapshot.temperatures.extruder.current),
+          nozzleTargetTemperature: Math.round(snapshot.temperatures.extruder.target),
+          progress: progress?.percentage ?? 0,
+          currentLayer: progress?.currentLayer ?? 0,
+          totalLayers: progress?.totalLayers ?? 0,
+          jobName: job?.fileName || null,
+          timeElapsed: progress ? Math.round(progress.elapsedSeconds / 60) : undefined,
+          timeRemaining: progress?.timeRemainingMinutes ?? undefined,
+          filtrationMode: snapshot.filtration.mode,
+          estimatedWeight: progress?.weightUsed || undefined,
+          estimatedLength: progress?.lengthUsed || undefined,
+          cumulativeFilament: snapshot.cumulative?.totalFilamentMeters,
+          cumulativePrintTime: snapshot.cumulative?.totalPrintTimeMinutes,
+          formattedEta: progress?.formattedEta || undefined,
+          completionTime: progress?.completionTime ? progress.completionTime.toISOString() : null,
+          elapsedTimeSeconds: progress?.elapsedSeconds,
+          toolTemps:
+            snapshot.toolTemps.length > 1
+              ? snapshot.toolTemps.map((tool) => ({
+                  current: Math.round(tool.current),
+                  target: Math.round(tool.target),
+                }))
+              : undefined,
+          chamberTemperature: chamber ? Math.round(chamber.current) : undefined,
+          chamberTargetTemperature: chamber ? Math.round(chamber.target) : undefined,
+          hasChamberControl: chamber ? true : undefined,
+          isCreator5Pro: deps.backendManager.getBackendForContext(contextId)?.modelType === 'creator-5-pro',
+          tvocLevel: snapshot.filtration.tvocLevel,
         },
       };
 
@@ -187,23 +95,24 @@ export function registerPrinterStatusRoutes(router: Router, deps: RouteDependenc
         return sendErrorResponse<StandardAPIResponse>(res, 500, 'Failed to get printer features');
       }
 
-      // Creator 5 series capability flags derive from the backend model type.
-      const modelType = deps.backendManager.getBackendStatus(contextId)?.capabilities.modelType;
-      const isCreator5Pro = modelType === 'creator-5-pro';
-      const hasMultiTool = modelType === 'creator-5' || modelType === 'creator-5-pro';
+      // Capabilities come from ff-api (`features.capabilities`), never from the model name.
+      const caps = features.capabilities;
+      const hasMultiTool = caps.toolCount > 1;
+      // The TVOC readout is shown on the Creator 5 Pro only (display policy).
+      const isCreator5Pro = caps.model === 'creator-5-pro';
 
       const featureResponse: PrinterFeatures = {
         hasCamera: deps.backendManager.isFeatureAvailable(contextId, 'camera'),
         hasLED: deps.backendManager.isFeatureAvailable(contextId, 'led-control'),
         hasFiltration: deps.backendManager.isFeatureAvailable(contextId, 'filtration'),
         hasMaterialStation: deps.backendManager.isFeatureAvailable(contextId, 'material-station'),
-        canPause: features.jobManagement.pauseResume,
-        canResume: features.jobManagement.pauseResume,
-        canCancel: features.jobManagement.cancelJobs,
-        ledUsesLegacyAPI: features.ledControl.customControlEnabled || features.ledControl.usesLegacyAPI,
+        canPause: true,
+        canResume: true,
+        canCancel: true,
+        ledUsesLegacyAPI: caps.led.transport === 'tcp',
         hasMultiTool,
         isCreator5Pro,
-        gcodeCommands: features.gcodeCommands,
+        gcodeCommands: { available: caps.gcode.available },
       };
 
       return res.json({
@@ -283,8 +192,4 @@ export function registerPrinterStatusRoutes(router: Router, deps: RouteDependenc
       return sendErrorResponse<StandardAPIResponse>(res, 500, appError.message);
     }
   });
-}
-
-function isExtendedPrinterStatus(status: unknown): status is ExtendedPrinterStatus {
-  return typeof status === 'object' && status !== null;
 }

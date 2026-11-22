@@ -2,12 +2,12 @@
  * @fileoverview Printer control route registrations (movement, job control, LEDs, status operations).
  */
 
-import { FiveMClient } from '@ghosttypes/ff-api';
+import type { PrinterFeatureType } from '@shared/types/printer-backend/index.js';
 import { StandardAPIResponse } from '@shared/types/web-api.types.js';
 import type { Response, Router } from 'express';
 import { toAppError } from '../../../utils/error.utils.js';
 import type { AuthenticatedRequest } from '../auth-middleware.js';
-import { type RouteDependencies, resolveContext, sendErrorResponse } from './route-helpers.js';
+import { type RouteDependencies, resolveContext, sendBackendError, sendErrorResponse } from './route-helpers.js';
 
 type JobControlExecutor = (contextId: string) => Promise<{ success: boolean; error?: string }>;
 
@@ -15,13 +15,21 @@ interface JobControlRoute {
   readonly path: string;
   readonly executor: JobControlExecutor;
   readonly successMessage: string;
+  /** Feature the printer must have; without it the route answers 400. */
+  readonly requiresFeature?: PrinterFeatureType;
 }
 
 export function registerPrinterControlRoutes(router: Router, deps: RouteDependencies): void {
   const controlRoutes: readonly JobControlRoute[] = [
     {
       path: '/printer/control/home',
-      executor: async (contextId) => deps.backendManager.executeGCodeCommand(contextId, '~G28'),
+      executor: async (contextId) => {
+        const backend = deps.backendManager.getBackendForContext(contextId);
+        if (!backend) return { success: false, error: 'Backend not available' };
+        return backend.homeAxes();
+      },
+      // Homing needs the TCP command channel, which the Creator 5 series does not have.
+      requiresFeature: 'gcode-commands',
       successMessage: 'Homing axes...',
     },
     {
@@ -47,6 +55,17 @@ export function registerPrinterControlRoutes(router: Router, deps: RouteDependen
         const contextResult = resolveContext(req, deps, { requireBackendReady: true });
         if (!contextResult.success) {
           return sendErrorResponse<StandardAPIResponse>(res, contextResult.statusCode, contextResult.error);
+        }
+
+        if (
+          route.requiresFeature &&
+          !deps.backendManager.isFeatureAvailable(contextResult.contextId, route.requiresFeature)
+        ) {
+          return sendErrorResponse<StandardAPIResponse>(
+            res,
+            400,
+            'This printer has no TCP command channel, so it cannot do this operation.'
+          );
         }
 
         const result = await route.executor(contextResult.contextId);
@@ -86,25 +105,18 @@ export function registerPrinterControlRoutes(router: Router, deps: RouteDependen
         return sendErrorResponse<StandardAPIResponse>(res, 503, 'Backend not available');
       }
 
-      const features = contextResult.backend.getBackendStatus().features;
-      if (!features?.statusMonitoring.usesNewAPI) {
+      if (backend.api.capabilities.family === 'legacy') {
         return sendErrorResponse<StandardAPIResponse>(res, 400, 'Clear status not supported on legacy printers');
       }
 
-      const primaryClient = contextResult.backend.getPrimaryClient();
-      if (!(primaryClient instanceof FiveMClient)) {
-        return sendErrorResponse<StandardAPIResponse>(res, 400, 'Clear status requires new API client');
-      }
-
-      const result = await primaryClient.jobControl.clearPlatform();
+      const result = await backend.api.clearPlatform();
       const response: StandardAPIResponse = {
         success: result,
         message: result ? 'Status cleared' : 'Error clearing status',
       };
       return res.status(result ? 200 : 500).json(response);
     } catch (error) {
-      const appError = toAppError(error);
-      return sendErrorResponse<StandardAPIResponse>(res, 500, appError.message);
+      return sendBackendError<StandardAPIResponse>(res, error);
     }
   });
 }

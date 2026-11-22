@@ -2,12 +2,29 @@
  * @fileoverview Temperature control API routes for the WebUI server.
  */
 
+import type { CommandResult } from '@shared/types/printer-backend/index.js';
 import { StandardAPIResponse } from '@shared/types/web-api.types.js';
 import type { Response, Router } from 'express';
 import { toAppError } from '../../../utils/error.utils.js';
 import { createValidationError, TemperatureSetRequestSchema } from '../../schemas/web-api.schemas.js';
+import type { PrinterBackendAdapter } from '../../../managers/PrinterBackendAdapter.js';
 import type { AuthenticatedRequest } from '../auth-middleware.js';
 import { type RouteDependencies, resolveContext, sendErrorResponse } from './route-helpers.js';
+
+/** Bed and extruder control go through ff-api, which picks the transport per model (HTTP or TCP). */
+type TemperatureAction = (backend: PrinterBackendAdapter) => Promise<CommandResult>;
+
+async function runOnContext(
+  deps: RouteDependencies,
+  contextId: string,
+  action: TemperatureAction
+): Promise<CommandResult> {
+  const backend = deps.backendManager.getBackendForContext(contextId);
+  if (!backend) {
+    return { success: false, error: 'Backend not available', timestamp: new Date() };
+  }
+  return await action(backend);
+}
 
 export function registerTemperatureRoutes(router: Router, deps: RouteDependencies): void {
   router.post('/printer/temperature/bed', async (req: AuthenticatedRequest, res: Response) => {
@@ -24,7 +41,9 @@ export function registerTemperatureRoutes(router: Router, deps: RouteDependencie
       }
 
       const temperature = Math.round(validation.data.temperature);
-      const result = await deps.backendManager.executeGCodeCommand(contextResult.contextId, `~M140 S${temperature}`);
+      const result = await runOnContext(deps, contextResult.contextId, (backend) =>
+        backend.setBedTemperature(temperature)
+      );
 
       const response: StandardAPIResponse = {
         success: result.success,
@@ -39,7 +58,13 @@ export function registerTemperatureRoutes(router: Router, deps: RouteDependencie
   });
 
   router.post('/printer/temperature/bed/off', async (req: AuthenticatedRequest, res: Response) => {
-    await handleSimpleTemperatureCommand(req, res, deps, '~M140 S0', 'Bed heating turned off');
+    await handleSimpleTemperatureCommand(
+      req,
+      res,
+      deps,
+      (backend) => backend.cancelBedTemperature(),
+      'Bed heating turned off'
+    );
   });
 
   router.post('/printer/temperature/extruder', async (req: AuthenticatedRequest, res: Response) => {
@@ -56,7 +81,9 @@ export function registerTemperatureRoutes(router: Router, deps: RouteDependencie
       }
 
       const temperature = Math.round(validation.data.temperature);
-      const result = await deps.backendManager.executeGCodeCommand(contextResult.contextId, `~M104 S${temperature}`);
+      const result = await runOnContext(deps, contextResult.contextId, (backend) =>
+        backend.setExtruderTemperature(temperature)
+      );
 
       const response: StandardAPIResponse = {
         success: result.success,
@@ -71,11 +98,17 @@ export function registerTemperatureRoutes(router: Router, deps: RouteDependencie
   });
 
   router.post('/printer/temperature/extruder/off', async (req: AuthenticatedRequest, res: Response) => {
-    await handleSimpleTemperatureCommand(req, res, deps, '~M104 S0', 'Extruder heating turned off');
+    await handleSimpleTemperatureCommand(
+      req,
+      res,
+      deps,
+      (backend) => backend.cancelExtruderTemperature(),
+      'Extruder heating turned off'
+    );
   });
 
   // ----- Creator 5 series (multi-tool) heaters -------------------------------
-  // These route through the FiveMClient temperature control API rather than raw
+  // These route through the ff-api temperature commands (temperatureCtl_cmd) rather than raw
   // G-code, since the Creator 5 series is HTTP-only with no G-code passthrough.
 
   router.post('/printer/temperature/tool/:index', async (req: AuthenticatedRequest, res: Response) => {
@@ -199,7 +232,7 @@ async function handleSimpleTemperatureCommand(
   req: AuthenticatedRequest,
   res: Response,
   deps: RouteDependencies,
-  command: string,
+  action: TemperatureAction,
   successMessage: string
 ): Promise<Response | void> {
   try {
@@ -208,7 +241,7 @@ async function handleSimpleTemperatureCommand(
       return sendErrorResponse<StandardAPIResponse>(res, contextResult.statusCode, contextResult.error);
     }
 
-    const result = await deps.backendManager.executeGCodeCommand(contextResult.contextId, command);
+    const result = await runOnContext(deps, contextResult.contextId, action);
 
     const response: StandardAPIResponse = {
       success: result.success,

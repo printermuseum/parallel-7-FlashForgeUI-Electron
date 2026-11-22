@@ -13,11 +13,11 @@
  * Integration Points:
  * - job-handlers.ts: Upload IPC handler implementation
  * - material-handlers.ts: Material mapping validation
- * - BasePrinterBackend: Upload method parameter validation
+ * - PrinterBackendAdapter: Upload method parameter validation
  * - Preload script: Type-safe API method signatures
  */
 
-import type { AD5XMaterialMapping } from '@ghosttypes/ff-api';
+import type { MaterialMapping } from '@ghosttypes/ff-api';
 import type { ToolSpoolAssignment } from './spoolman-tracking';
 import type { ParseResult } from '@parallel-7/slicer-meta';
 
@@ -33,7 +33,7 @@ export interface AD5XUploadParams {
   readonly filePath: string;
   readonly startPrint: boolean;
   readonly levelingBeforePrint: boolean;
-  readonly materialMappings?: readonly AD5XMaterialMapping[];
+  readonly materialMappings?: readonly MaterialMapping[]; // Native 1-based slot IDs
   /** Spoolman spool chosen per tool in the matching dialog (null = do not track). */
   readonly spoolAssignments?: readonly ToolSpoolAssignment[];
 }

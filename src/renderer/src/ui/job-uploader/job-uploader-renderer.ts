@@ -22,7 +22,7 @@
 // Handles file selection, metadata parsing, and job uploading with full slicer-meta integration
 // ENHANCED: Now supports 3MF multi-color upload for AD5X printers
 
-import type { AD5XMaterialMapping } from '@ghosttypes/ff-api';
+import type { MaterialMapping } from '@ghosttypes/ff-api';
 import type { FilamentInfo, ParseResult, SliceWarning } from '@parallel-7/slicer-meta';
 import { initializeLucideIconsFromGlobal } from '../shared/lucide.js';
 import type { JobUploaderAPI, UploadCompletionResult, UploadProgress } from './job-uploader-preload.cts';
@@ -86,7 +86,7 @@ interface DialogElements {
 }
 
 // Global state for material mappings (for 3MF multi-color uploads)
-let savedMaterialMappings: AD5XMaterialMapping[] | null = null;
+let savedMaterialMappings: MaterialMapping[] | null = null;
 let currentFilePath: string | null = null;
 let cachedJobUploaderAPI: JobUploaderAPI | null = null;
 
@@ -521,11 +521,7 @@ function renderWarning(warning: SliceWarning): string {
  * Escape HTML special characters to prevent XSS
  */
 function escapeHtml(text: string): string {
-  return text
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
+  return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
 /**
@@ -749,9 +745,7 @@ function renderMappingSummary(elements: DialogElements): void {
 
     const spoolId = (mapping as { spoolId?: number | null }).spoolId;
     if (spoolId !== undefined) {
-      chip.appendChild(
-        createMappingText('mapping-chip-spool', spoolId === null ? 'Not tracked' : `Spool #${spoolId}`)
-      );
+      chip.appendChild(createMappingText('mapping-chip-spool', spoolId === null ? 'Not tracked' : `Spool #${spoolId}`));
     }
 
     mappingSummaryList.appendChild(chip);

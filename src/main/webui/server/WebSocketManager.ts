@@ -19,7 +19,7 @@
  */
 
 import type { PollingData } from '@shared/types/polling.js';
-import type { RebootStatusPayload } from '@shared/types/printer-power.js';
+import type { RebootStatusPayload } from '@ghosttypes/ff-api';
 import { PrinterStatusData, WebSocketCommand, WebSocketMessage } from '@shared/types/web-api.types.js';
 import { EventEmitter } from 'events';
 import * as http from 'http';

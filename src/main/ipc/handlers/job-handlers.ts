@@ -60,7 +60,8 @@ export function registerJobHandlers(backendManager: PrinterBackendManager, windo
 
         const features = backendManager.getFeatures(contextId);
 
-        if (!features || !features.jobManagement.localJobs) {
+        // The material-station printers list stored files from the recent list only.
+        if (!features || features.capabilities.materialStation.available) {
           return { success: false, jobs: [], error: 'Local job management not supported on this printer' };
         }
 
@@ -86,7 +87,7 @@ export function registerJobHandlers(backendManager: PrinterBackendManager, windo
 
         const features = backendManager.getFeatures(contextId);
 
-        if (!features || !features.jobManagement.recentJobs) {
+        if (!features) {
           return { success: false, jobs: [], error: 'Recent job management not supported on this printer' };
         }
 
@@ -121,7 +122,7 @@ export function registerJobHandlers(backendManager: PrinterBackendManager, windo
 
         const features = backendManager.getFeatures(contextId);
 
-        if (!features || !features.jobManagement.startJobs) {
+        if (!features) {
           return { success: false, error: 'Job starting not supported on this printer' };
         }
 
@@ -244,7 +245,7 @@ export function registerJobHandlers(backendManager: PrinterBackendManager, windo
 
       // Check if the current printer supports AD5X features
       const features = backendManager.getFeatures(contextId);
-      if (!features || !features.materialStation?.available) {
+      if (!features || !features.capabilities.materialStation.available) {
         throw new Error('Current printer does not support AD5X upload functionality');
       }
 
@@ -275,8 +276,9 @@ export function registerJobHandlers(backendManager: PrinterBackendManager, windo
         await new Promise((resolve) => setTimeout(resolve, 300));
       }
 
-      // Call the PrinterBackendManager method which delegates to the AD5X backend
-      const result = await backendManager.uploadFileAD5X(
+      // The ff-api backend applies the family's upload rules (AD5X: mappings on the upload;
+      // Creator 5: upload, then start with the mappings)
+      const result = await backendManager.uploadFile(
         contextId,
         filePath,
         startPrint,

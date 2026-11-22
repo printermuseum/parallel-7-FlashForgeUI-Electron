@@ -16,11 +16,12 @@
  * - getGlobalPollingService(): Global polling service accessor
  * - POLLING_EVENTS: Event name constants
  *
- * This service focuses solely on the polling loop mechanics, delegating data transformation
- * to PrinterDataTransformer. Simplified from the original monolithic printer-polling.ts
+ * This service focuses solely on the polling loop mechanics. The printer data comes from the
+ * ff-api status model (`PrinterSnapshot`); snapshot-display maps it to the polling shapes. Simplified from the original monolithic printer-polling.ts
  * to adhere to single responsibility principle.
  */
 
+import type { PrinterModelId, PrinterSnapshot } from '@ghosttypes/ff-api';
 import { logVerbose } from '@shared/logging.js';
 import type {
   CurrentJobInfo,
@@ -32,7 +33,7 @@ import type {
 import { createEmptyPollingData, DEFAULT_POLLING_CONFIG } from '@shared/types/polling.js';
 import { EventEmitter } from '../utils/EventEmitter.js';
 import { getDebugLogService } from './DebugLogService.js';
-import { printerDataTransformer } from './PrinterDataTransformer.js';
+import { toPollingMaterialStation, toPollingPrinterStatus } from './snapshot-display.js';
 
 const POLLING_LOG_NAMESPACE = 'PrinterPollingService';
 
@@ -41,28 +42,11 @@ const POLLING_LOG_NAMESPACE = 'PrinterPollingService';
 // ============================================================================
 
 /**
- * Backend response types
- */
-interface BackendStatusResponse {
-  success: boolean;
-  status?: unknown;
-  error?: string;
-  timestamp: Date;
-}
-
-interface BackendMaterialResponse {
-  connected: boolean;
-  slots: unknown[];
-  activeSlot: number | null;
-  errorMessage: string | null;
-}
-
-/**
- * Backend manager interface for type safety
+ * Backend interface for the polling loop (one context's adapter).
  */
 interface BackendManager {
-  getPrinterStatus(): Promise<BackendStatusResponse | null>;
-  getMaterialStationStatus(): Promise<BackendMaterialResponse | null>;
+  readonly modelType?: PrinterModelId;
+  getStatus(): Promise<PrinterSnapshot>;
   getModelPreview?(): Promise<string | null>;
   getJobThumbnail?(fileName: string): Promise<string | null>;
 }
@@ -270,11 +254,10 @@ export class PrinterPollingService extends EventEmitter<PollingServiceEventMap> 
     try {
       this.logDebug('Polling printer data...');
 
-      // Fetch all data in parallel
-      const [printerStatus, materialStation] = await Promise.allSettled([
-        this.fetchPrinterStatus(),
-        this.fetchMaterialStation(),
-      ]);
+      // One status read feeds both the printer status and the material station.
+      const snapshot = await this.fetchSnapshot();
+      const printerStatus = snapshot ? toPollingPrinterStatus(snapshot) : null;
+      const materialStation = snapshot ? toPollingMaterialStation(snapshot, this.backendManager?.modelType) : null;
 
       // Process results
       let hasChanges = false;
@@ -285,18 +268,18 @@ export class PrinterPollingService extends EventEmitter<PollingServiceEventMap> 
       };
 
       // Process printer status
-      if (printerStatus.status === 'fulfilled' && printerStatus.value) {
-        newData.printerStatus = printerStatus.value;
+      if (printerStatus) {
+        newData.printerStatus = printerStatus;
         newData.isConnected = true;
         hasChanges = true;
 
         // Handle job changes and thumbnails
-        await this.handleJobChange(printerStatus.value, newData);
+        await this.handleJobChange(printerStatus, newData);
 
-        this.emit(POLLING_EVENTS.STATUS_UPDATED, printerStatus.value);
+        this.emit(POLLING_EVENTS.STATUS_UPDATED, printerStatus);
 
-        if (printerStatus.value.currentJob && printerStatus.value.currentJob.isActive) {
-          this.emit(POLLING_EVENTS.JOB_UPDATED, printerStatus.value.currentJob);
+        if (printerStatus.currentJob?.isActive) {
+          this.emit(POLLING_EVENTS.JOB_UPDATED, printerStatus.currentJob);
         }
       } else {
         // Connection lost
@@ -313,10 +296,10 @@ export class PrinterPollingService extends EventEmitter<PollingServiceEventMap> 
       }
 
       // Process material station
-      if (materialStation.status === 'fulfilled' && materialStation.value) {
-        newData.materialStation = materialStation.value;
+      if (materialStation) {
+        newData.materialStation = materialStation;
         hasChanges = true;
-        this.emit(POLLING_EVENTS.MATERIAL_STATION_UPDATED, materialStation.value);
+        this.emit(POLLING_EVENTS.MATERIAL_STATION_UPDATED, materialStation);
       }
 
       // Update current data and emit if changed
@@ -337,39 +320,18 @@ export class PrinterPollingService extends EventEmitter<PollingServiceEventMap> 
   }
 
   /**
-   * Fetch printer status
+   * Read the ff-api status snapshot. Returns null when the read fails.
    */
-  private async fetchPrinterStatus(): Promise<PrinterStatus | null> {
+  private async fetchSnapshot(): Promise<PrinterSnapshot | null> {
     if (!this.backendManager) {
       return null;
     }
-
-    const response = await this.backendManager.getPrinterStatus();
-
-    if (!response?.success || !response.status) {
+    try {
+      return await this.backendManager.getStatus();
+    } catch (error) {
+      this.logDebug(`Status read failed: ${error instanceof Error ? error.message : String(error)}`);
       return null;
     }
-
-    const transformedStatus = printerDataTransformer.transformPrinterStatus(response.status);
-
-    return transformedStatus;
-  }
-
-  /**
-   * Fetch material station status
-   */
-  private async fetchMaterialStation(): Promise<MaterialStationStatus | null> {
-    if (!this.backendManager) {
-      return null;
-    }
-
-    const response = await this.backendManager.getMaterialStationStatus();
-
-    if (!response) {
-      return null;
-    }
-
-    return printerDataTransformer.transformMaterialStation(response);
   }
 
   /**

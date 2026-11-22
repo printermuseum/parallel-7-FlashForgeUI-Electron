@@ -28,7 +28,7 @@ import { contextBridge, ipcRenderer } from 'electron';
 import type { CameraProxyStatus } from '@shared/types/camera/camera.types.js';
 import { isValidConfig } from '@shared/types/config.js';
 import type { AppConfig, ThemeColors } from '@shared/types/config.js';
-import type { RebootResult, RebootStatusPayload } from '@shared/types/printer-power.js';
+import type { RebootResult, RebootStatusPayload } from '@ghosttypes/ff-api';
 import type { SpoolmanStatusPayload } from '@shared/types/spoolman-tracking';
 import type {
   ISettingsAPI,
@@ -104,12 +104,7 @@ interface ConfigureSlotResult {
 // Material station control API interface
 interface MaterialAPI {
   configureSlot: (slot: number, spoolId: number, contextId?: string) => Promise<ConfigureSlotResult>;
-  setSlot: (
-    slot: number,
-    materialName: string,
-    colorHex: string,
-    contextId?: string
-  ) => Promise<ConfigureSlotResult>;
+  setSlot: (slot: number, materialName: string, colorHex: string, contextId?: string) => Promise<ConfigureSlotResult>;
 }
 
 // Camera API interface
@@ -151,9 +146,7 @@ interface SpoolmanAPI {
   openSpoolSelection: (purpose?: 'active' | 'slot-config') => Promise<void>;
   getActiveSpool: (contextId?: string) => Promise<unknown>;
   setActiveSpool: (spool: unknown, contextId?: string) => Promise<void>;
-  getStatus: (
-    contextId?: string
-  ) => Promise<SpoolmanStatusPayload>;
+  getStatus: (contextId?: string) => Promise<SpoolmanStatusPayload>;
   onSpoolSelected: (callback: (spool: unknown) => void) => void;
   onSpoolUpdated?: (callback: (spool: unknown) => void) => void;
   onSpoolPickedForSlot: (callback: (spool: unknown) => void) => EventDisposer;

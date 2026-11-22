@@ -16,12 +16,7 @@
  * Base API Path: /api/v1/
  */
 
-import type {
-  SpoolmanConnectionTest,
-  SpoolResponse,
-  SpoolSearchQuery,
-  SpoolUsageUpdate,
-} from '@shared/types/spoolman.js';
+import type { SpoolmanConnectionTest, SpoolResponse, SpoolSearchQuery, SpoolUsageUpdate } from '@ghosttypes/ff-api';
 
 /**
  * Service for interacting with Spoolman REST API

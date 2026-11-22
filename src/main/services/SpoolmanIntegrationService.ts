@@ -23,7 +23,7 @@
 
 import type { ConfigUpdateEvent } from '@shared/types/config.js';
 import type { PrinterDetails } from '@shared/types/printer.js';
-import type { ActiveSpoolData, SpoolResponse, SpoolSearchQuery } from '@shared/types/spoolman.js';
+import type { ActiveSpoolData, SpoolResponse, SpoolSearchQuery } from '@ghosttypes/ff-api';
 import { EventEmitter } from 'events';
 import type { ConfigManager } from '../managers/ConfigManager.js';
 import { getConfigManager } from '../managers/ConfigManager.js';

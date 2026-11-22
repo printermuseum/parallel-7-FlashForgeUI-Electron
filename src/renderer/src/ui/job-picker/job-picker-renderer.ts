@@ -120,20 +120,17 @@ let spoolmanStatusInputs: {
 } | null = null;
 
 // Type definitions for printer features
+// `printer:get-features` returns the ff-api capabilities plus the camera URLs and the model.
 interface PrinterFeatures {
-  readonly jobManagement: PrinterJobManagementFeatures;
+  readonly capabilities: { readonly materialStation: { readonly available: boolean } };
   readonly modelType?: string;
-  readonly materialStation?: { readonly available?: boolean };
 }
 
+/** Which job lists and actions the picker offers. */
 interface PrinterJobManagementFeatures {
   readonly localJobs: boolean;
   readonly recentJobs: boolean;
-  readonly uploadJobs: boolean;
   readonly startJobs: boolean;
-  readonly pauseResume: boolean;
-  readonly cancelJobs: boolean;
-  readonly usesNewAPI: boolean;
 }
 
 // Type for job information
@@ -151,7 +148,7 @@ function isPrinterFeatures(value: unknown): value is PrinterFeatures {
     return false;
   }
   const obj = value as Record<string, unknown>;
-  return 'jobManagement' in obj && typeof obj.jobManagement === 'object';
+  return 'capabilities' in obj && typeof obj.capabilities === 'object' && obj.capabilities !== null;
 }
 
 function isJobInfo(value: unknown): value is JobInfo {
@@ -290,7 +287,10 @@ async function checkPrinterCapabilities(): Promise<void> {
 
     const features = await api.getFeatures();
     if (isPrinterFeatures(features)) {
-      printerCapabilities = features.jobManagement;
+      // Capability-based material-station detection (AD5X, Creator 5 / 5 Pro, …).
+      hasMaterialStation = features.capabilities.materialStation.available === true;
+      // The material-station printers list stored files from the recent list only.
+      printerCapabilities = { localJobs: !hasMaterialStation, recentJobs: true, startJobs: true };
 
       // Update UI based on capabilities
       const localTab = document.getElementById('tab-local');
@@ -308,9 +308,6 @@ async function checkPrinterCapabilities(): Promise<void> {
       if ('modelType' in features && features.modelType) {
         selectedPrinterModel = features.modelType;
       }
-
-      // Capability-based material-station detection (AD5X, Creator 5 / 5 Pro, …).
-      hasMaterialStation = features.materialStation?.available === true;
 
       // Spoolman inputs for the stored-file tracking indicator. Best-effort:
       // a missing/unavailable status simply hides the indicator.
@@ -573,18 +570,13 @@ function createFileItem(filename: string): HTMLElement {
   // Spoolman tracked/untracked indicator for stored files (station printers).
   // Mirrors the file modal in the WebUI: hidden when Spoolman is disabled or
   // the printer has no material station; see stored-file-tracking.ts.
-  const trackingHint = describeStoredFileTracking(
-    isAD5XJobInfo(jobData) ? jobData : undefined,
-    {
-      spoolmanEnabled: spoolmanStatusInputs?.spoolmanEnabled === true,
-      hasStation: hasMaterialStation,
-    }
-  );
+  const trackingHint = describeStoredFileTracking(isAD5XJobInfo(jobData) ? jobData : undefined, {
+    spoolmanEnabled: spoolmanStatusInputs?.spoolmanEnabled === true,
+    hasStation: hasMaterialStation,
+  });
   if (trackingHint) {
     const trackingElement = document.createElement('div');
-    trackingElement.className = `spoolman-track-hint spoolman-track-hint--${
-      trackingHint.tracked ? '' : 'un'
-    }tracked`;
+    trackingElement.className = `spoolman-track-hint spoolman-track-hint--${trackingHint.tracked ? '' : 'un'}tracked`;
     trackingElement.textContent = trackingHint.label;
     if (trackingHint.tooltip) {
       trackingElement.title = trackingHint.tooltip;

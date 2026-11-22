@@ -13,6 +13,7 @@
  *   --headless --debug --debug-network
  */
 
+import type { PrinterModelId } from '@ghosttypes/ff-api';
 import type { PrinterClientType } from '@shared/types/printer.js';
 
 /**
@@ -48,12 +49,11 @@ export interface PrinterSpec {
   type: PrinterClientType;
   checkCode?: string;
   /**
-   * USB product ID hint for HTTP-only models (Creator 5 series). Set when the
-   * TYPE token is `creator-5` / `creator-5-pro` so the connection flow types the
-   * printer from the ID and skips the legacy TCP probe these printers cannot
-   * answer.
+   * ff-api model ID for HTTP-only models (Creator 5 series). Set when the TYPE token
+   * is `creator-5` / `creator-5-pro` so the connection flow skips the TCP probe
+   * these printers cannot answer.
    */
-  productId?: number;
+  modelId?: PrinterModelId;
   /**
    * Printer serial number. Modern printers authenticate with serial + check code.
    * Dual-API models can fall back to the serial reported by the TCP probe;
@@ -176,13 +176,15 @@ function parsePrintersArgument(arg: string): PrinterSpec[] {
     const normalizedType = typeStr.trim().toLowerCase();
     const isCreator = normalizedType === 'creator-5' || normalizedType === 'creator-5-pro';
     const type: PrinterClientType = normalizedType === 'new' || isCreator ? 'new' : 'legacy';
-    const productId = isCreator ? (normalizedType === 'creator-5' ? 40 : 41) : undefined;
+    const modelId: PrinterModelId | undefined = isCreator
+      ? (normalizedType as 'creator-5' | 'creator-5-pro')
+      : undefined;
 
     specs.push({
       ip: ip.trim(),
       type,
       checkCode: checkCode?.trim(),
-      productId,
+      modelId,
       serialNumber: serialNumber?.trim() || undefined,
     });
   }
@@ -260,10 +262,9 @@ export function validateHeadlessConfig(config: HeadlessConfig): ValidationResult
         // HTTP-only models (Creator 5 series) can't be probed over TCP for their
         // serial, so it must be supplied. Dual-API models fall back to the probe's
         // serial, so it stays optional there for compatibility.
-        if (printer.productId !== undefined && !printer.serialNumber) {
+        if (printer.modelId !== undefined && !printer.serialNumber) {
           errors.push(
-            `Printer ${index + 1}: Creator 5 series requires a serial number ` +
-              `(format IP:TYPE:CHECKCODE:SERIAL)`
+            `Printer ${index + 1}: Creator 5 series requires a serial number ` + `(format IP:TYPE:CHECKCODE:SERIAL)`
           );
         }
       });

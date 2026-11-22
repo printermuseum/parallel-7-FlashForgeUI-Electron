@@ -32,7 +32,7 @@ jest.mock('electron', () => ({
 import * as fs from 'fs/promises';
 import * as os from 'os';
 import * as path from 'path';
-import { SSH_DEFAULTS } from '@shared/types/ssh-settings.js';
+import { SSH_DEFAULTS } from '@ghosttypes/ff-api';
 import { getSSHSettingsService, SSHSettingsService } from '../SSHSettingsService.js';
 
 const STORE_FILENAME = 'ssh-settings.json';
@@ -44,10 +44,7 @@ describe('SSHSettingsService', () => {
   beforeEach(async () => {
     jest.clearAllMocks();
 
-    tmpDir = path.join(
-      os.tmpdir(),
-      `ssh-settings-test-${Date.now()}-${Math.random().toString(36).slice(2)}`
-    );
+    tmpDir = path.join(os.tmpdir(), `ssh-settings-test-${Date.now()}-${Math.random().toString(36).slice(2)}`);
     await fs.mkdir(tmpDir, { recursive: true });
     mockApp.getPath.mockReturnValue(tmpDir);
 
@@ -159,8 +156,7 @@ describe('SSHSettingsService', () => {
 
   it('loads a configured private key and prefers it over password in buildConnectionConfig', async () => {
     const keyPath = path.join(tmpDir, 'test_key');
-    const keyContents =
-      '-----BEGIN OPENSSH PRIVATE KEY-----\nfake-key-material\n-----END OPENSSH PRIVATE KEY-----\n';
+    const keyContents = '-----BEGIN OPENSSH PRIVATE KEY-----\nfake-key-material\n-----END OPENSSH PRIVATE KEY-----\n';
     await fs.writeFile(keyPath, keyContents, 'utf-8');
 
     await service.updateSettings('SN_KEY', { password: 'should-not-be-used', keyPath });

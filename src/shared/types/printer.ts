@@ -17,7 +17,13 @@
 // src/types/printer.ts
 // TypeScript type definitions for printer connection system
 
-import { PrinterModelType } from './printer-backend/index.js';
+import type { ActiveSpoolData, PrinterModelId } from '@ghosttypes/ff-api';
+
+/**
+ * Printer model ID from the ff-api model registry (for example `ad5x`, `creator-5-pro`,
+ * `adventurer-3`, `generic-legacy`).
+ */
+export type PrinterModelType = PrinterModelId;
 
 /**
  * Client type for printer connection
@@ -52,7 +58,7 @@ export interface PrinterDetails {
   showCameraFps?: boolean; // Display FPS overlay on camera preview
 
   // Spoolman integration (per-printer)
-  activeSpoolData?: import('./spoolman.js').ActiveSpoolData | null;
+  activeSpoolData?: ActiveSpoolData | null;
 }
 
 /**
@@ -71,37 +77,24 @@ export interface DiscoveredPrinter {
   readonly productId?: number;
   /** Product type from the discovery packet (e.g. 0x5A02 = 5M family). */
   readonly productType?: number;
+  /** Model resolved by ff-api discovery (product ID first), or chosen in the manual connect form. */
+  readonly modelId?: PrinterModelType;
 }
 
 /**
- * Basic printer information from API response
+ * Result of identifying a printer before the final connection.
+ * The model comes from ff-api (discovery product ID, or an M115 probe for printers without one).
  */
-export interface PrinterApiInfo {
-  readonly TypeName?: string;
-  readonly SerialNumber?: string;
-  readonly FirmwareVersion?: string;
-  readonly Status?: string;
-}
-
-/**
- * Extended printer info that may include a reuseable client
- */
-export interface ExtendedPrinterInfo {
-  readonly TypeName?: string;
-  readonly SerialNumber?: string;
-  readonly FirmwareVersion?: string;
-  readonly Status?: string;
-  readonly _reuseableClient?: unknown; // For legacy client reuse
-  readonly [key: string]: unknown;
-}
-
-/**
- * Temporary connection result used during printer type detection
- */
-export interface TemporaryConnectionResult {
+export interface PrinterIdentification {
   readonly success: boolean;
-  readonly typeName?: string;
-  readonly printerInfo?: ExtendedPrinterInfo;
+  /** Resolved model. `unknown` when only the TCP channel answered and the type could not be read. */
+  readonly modelId: PrinterModelType;
+  /** Display name of the model. */
+  readonly typeName: string;
+  /** Printer name reported by the probe, when one ran. */
+  readonly name?: string;
+  /** Serial number reported by the probe, when one ran. */
+  readonly serialNumber?: string;
   readonly error?: string;
 }
 

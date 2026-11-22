@@ -19,7 +19,7 @@
  */
 
 import type { Response, Router } from 'express';
-import type { FileManagerStorageKind } from '@shared/types/file-manager.js';
+import type { FileManagerStorageKind } from '@ghosttypes/ff-api';
 import {
   FileManagerService,
   type FileManagerTarget,
@@ -27,12 +27,7 @@ import {
 } from '../../../services/FileManagerService.js';
 import { toAppError } from '../../../utils/error.utils.js';
 import type { AuthenticatedRequest } from '../auth-middleware.js';
-import {
-  type ResolvedContext,
-  type RouteDependencies,
-  resolveContext,
-  sendErrorResponse,
-} from './route-helpers.js';
+import { type ResolvedContext, type RouteDependencies, resolveContext, sendErrorResponse } from './route-helpers.js';
 
 /** Convert a resolved printer context into a FileManagerService target. */
 function toFileManagerTarget(resolution: ResolvedContext): FileManagerTarget {

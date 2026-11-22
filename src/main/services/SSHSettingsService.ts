@@ -21,7 +21,7 @@ import * as fs from 'fs/promises';
 import * as path from 'path';
 import { app } from 'electron';
 import type { SSHConnectionConfig } from '@shared/types/calibration.js';
-import { SSH_DEFAULTS, type SSHSettings, type SSHSettingsUpdate } from '@shared/types/ssh-settings.js';
+import { SSH_DEFAULTS, type SSHSettings, type SSHSettingsUpdate } from '@ghosttypes/ff-api';
 import { decryptSecret, encryptSecret } from '../utils/SecureStorage.js';
 
 /** On-disk entry (password encrypted; absent fields mean "use default"). */

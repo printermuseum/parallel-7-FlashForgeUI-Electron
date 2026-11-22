@@ -12,7 +12,7 @@
  */
 
 import { ipcMain } from 'electron';
-import type { SSHSettingsResponse, SSHSettingsUpdate } from '@shared/types/ssh-settings.js';
+import type { SSHSettingsResponse, SSHSettingsUpdate } from '@ghosttypes/ff-api';
 import { getPrinterContextManager } from '../../managers/PrinterContextManager.js';
 import { getSSHSettingsService } from '../../services/SSHSettingsService.js';
 

@@ -19,7 +19,6 @@
  * functionality. Supports context-aware operations for multi-printer architecture.
  */
 
-import { FiveMClient, FlashForgeClient } from '@ghosttypes/ff-api';
 import { app, BrowserWindow, ipcMain, shell } from 'electron';
 import * as os from 'os';
 import type { ConfigManager } from '../../managers/ConfigManager.js';
@@ -313,39 +312,16 @@ export function registerDialogHandlers(configManager: ConfigManager, windowManag
           // Get model display name from capabilities
           const modelDisplayName = getModelDisplayName(capabilities.modelType);
 
-          // Determine tool count based on model type
-          let toolCount = 1; // Default to single extruder
-          if (capabilities.modelType === 'ad5x') {
-            toolCount = 1; // AD5X has single extruder but uses material station
-          }
+          // Tool count from the ff-api capabilities (4 on the Creator 5 series)
+          const toolCount = backend.api.capabilities.toolCount;
 
           // Determine machine type from client type
           const machineType = connectionState.clientType === 'new' ? '5M Series' : 'Legacy';
 
-          // Get firmware version and serial number from the backend clients
-          let firmwareVersion = 'Unknown';
-          let serialNumber = 'Unknown';
-
-          // Get the primary client
-          const primaryClient = backend.getPrimaryClient();
-
-          // For dual API backends using FiveMClient
-          if (primaryClient instanceof FiveMClient) {
-            firmwareVersion = primaryClient.firmwareVersion || 'Unknown';
-            serialNumber = primaryClient.serialNumber || 'Unknown';
-          }
-          // For legacy backends using FlashForgeClient
-          else if (primaryClient instanceof FlashForgeClient) {
-            try {
-              const printerInfo = await primaryClient.getPrinterInfo();
-              if (printerInfo) {
-                firmwareVersion = printerInfo.FirmwareVersion || 'Unknown';
-                serialNumber = printerInfo.SerialNumber || 'Unknown';
-              }
-            } catch (error) {
-              console.error('Failed to get printer info from legacy client:', error);
-            }
-          }
+          // Firmware version and serial number come from the ff-api backend identity
+          const identity = backend.api.identity;
+          const firmwareVersion = identity.firmwareVersion || 'Unknown';
+          const serialNumber = identity.serialNumber || 'Unknown';
 
           printerInfo = {
             model: connectionState.printerName || modelDisplayName || 'Unknown',
@@ -591,7 +567,7 @@ export function registerDialogHandlers(configManager: ConfigManager, windowManag
       }
 
       const features = backendManager.getFeatures(contextId);
-      return features?.materialStation?.available === true;
+      return features?.capabilities.materialStation.available === true;
     } catch (error) {
       console.warn('Error checking material-station capability:', error);
       return false;

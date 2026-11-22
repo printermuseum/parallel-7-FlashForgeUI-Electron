@@ -1,78 +1,48 @@
 /**
- * @fileoverview Service for establishing and validating printer connections with type detection.
+ * @fileoverview Service for identifying printers and establishing connections through ff-api.
  *
- * Handles the technical aspects of creating and validating printer connections:
- * - Temporary connection establishment for printer detection
- * - Printer type and family detection (5M, 5M Pro, AD5X, legacy)
- * - Client instance creation (FiveMClient and/or FlashForgeClient)
- * - Connection validation and error handling
- * - Dual-API support determination
- * - Check code validation and firmware version retrieval
+ * ff-api (`@ghosttypes/ff-api`) owns the connection: `connectPrinter()` verifies the serial
+ * number and check code, resolves the model and returns the family backend (dual-API,
+ * HTTP-only or legacy). This service adds the app steps around it:
+ * - Identification before pairing: the model comes from the discovery product ID. Only a
+ *   printer with no product ID gets an unauthenticated TCP M115 probe, which also reports the
+ *   serial number for dual-API printers added by IP.
+ * - App policy: the force-legacy setting is ignored for HTTP-only printers (they have no TCP
+ *   server).
  *
  * Key exports:
- * - ConnectionEstablishmentService class: Low-level connection establishment
+ * - ConnectionEstablishmentService class
  * - getConnectionEstablishmentService(): Singleton accessor
- *
- * This service provides the foundation for printer connections, handling the complexity
- * of determining which API(s) to use and creating appropriate client instances. Works in
- * conjunction with ConnectionFlowManager for complete connection workflows.
  */
 
-import { FiveMClient, type FiveMClientConnectionOptions, FlashForgeClient } from '@ghosttypes/ff-api';
-import { DiscoveredPrinter, ExtendedPrinterInfo, TemporaryConnectionResult } from '@shared/types/printer.js';
-import type { PrinterModelType } from '@shared/types/printer-backend/index.js';
-import { EventEmitter } from 'events';
 import {
-  detectPrinterFamily,
-  detectPrinterModelType,
-  detectPrinterModelTypeFromId,
-  getConnectionErrorMessage,
-  getModelDisplayName,
-  isHttpOnlyModel,
-  NEW_API_PRODUCT_IDS,
-} from '../utils/PrinterUtils.js';
+  connectPrinter,
+  FlashForgeClient,
+  getModelSpec,
+  modelFromMachineType,
+  modelFromPid,
+  type PrinterBackend,
+  type PrinterModelId,
+  resolveModel,
+} from '@ghosttypes/ff-api';
+import { EventEmitter } from 'events';
+import type { DiscoveredPrinter, PrinterIdentification } from '@shared/types/printer.js';
+import { getConnectionErrorMessage, getModelDisplayName, isModernModel } from '../utils/PrinterUtils.js';
 
-// Connection clients interface for dual API support
-interface ConnectionClients {
-  primaryClient: FiveMClient | FlashForgeClient;
-  secondaryClient?: FlashForgeClient;
+/** Settings that shape the final connection. */
+export interface FinalConnectionOptions {
+  readonly checkCode: string;
+  readonly forceLegacyMode: boolean;
 }
 
 /**
- * Service responsible for establishing printer connections
- * Handles type detection, client creation, and connection validation
+ * Service responsible for identifying printers and establishing connections
  */
 export class ConnectionEstablishmentService extends EventEmitter {
   private static instance: ConnectionEstablishmentService | null = null;
 
   private constructor() {
     super();
-  }
-
-  private createLegacyClient(printer: Pick<DiscoveredPrinter, 'ipAddress' | 'commandPort'>): FlashForgeClient {
-    if (printer.commandPort !== undefined) {
-      return new FlashForgeClient(printer.ipAddress, { port: printer.commandPort });
-    }
-    return new FlashForgeClient(printer.ipAddress);
-  }
-
-  private createFiveMClient(
-    printer: DiscoveredPrinter,
-    checkCode: string,
-    httpOnly = false
-  ): FiveMClient {
-    const hasPortOverride = printer.commandPort !== undefined || printer.eventPort !== undefined;
-    // Only build an options object when something needs to be passed. HTTP-only
-    // mode (Creator 5 / 5 Pro) is set so the client never opens the TCP channel.
-    const options: FiveMClientConnectionOptions | undefined =
-      hasPortOverride || httpOnly
-        ? {
-            httpPort: printer.eventPort,
-            tcpPort: printer.commandPort,
-            httpOnly,
-          }
-        : undefined;
-    return new FiveMClient(printer.ipAddress, printer.serialNumber, checkCode, options);
   }
 
   /**
@@ -86,342 +56,141 @@ export class ConnectionEstablishmentService extends EventEmitter {
   }
 
   /**
-   * Create temporary connection to determine printer type
-   * Uses legacy API for universal compatibility
+   * Identify the printer model before the final connection.
+   *
+   * The discovery product ID (or the model ff-api discovery resolved from it) names the
+   * model with no network round trip. A dual-API printer without a serial number, and any
+   * printer without a product ID, get one TCP M115 probe. An Adventurer 3 answers M115 in a
+   * format the generic probe cannot read; that case returns `unknown` with success, and the
+   * ff-api legacy connect identifies it.
    */
-  public async createTemporaryConnection(printer: DiscoveredPrinter): Promise<TemporaryConnectionResult> {
-    this.emit('temporary-connection-started', printer);
+  public async identifyPrinter(printer: DiscoveredPrinter, timeout = 10000): Promise<PrinterIdentification> {
+    const known: PrinterModelId | undefined =
+      modelFromPid(printer.productId) ??
+      (printer.modelId && printer.modelId !== 'unknown' ? printer.modelId : undefined);
 
-    // Any printer whose discovery USB product ID is a known new-API model is typed
-    // from that ID alone. The same broadcast also carries the serial (0x92) and name
-    // (0x00), and FiveMClient.initialize() later supplies the authoritative capability
-    // flags plus reachability — so the legacy ~M601/~M115 probe contributes nothing
-    // here and is skipped for ALL modern printers (5M / 5M Pro / AD5X / Creator 5 /
-    // 5 Pro). It is also impossible for the HTTP-only Creator 5 series, which runs no
-    // TCP server. Printers with no product ID (genuine legacy, or manual/headless
-    // connects that supplied no model hint) fall through to the TCP probe below.
-    const idModelType = detectPrinterModelTypeFromId(printer.productId, '');
-    if (printer.productId !== undefined && printer.productId in NEW_API_PRODUCT_IDS) {
-      const typeName = getModelDisplayName(idModelType);
-      console.log(`Temporary connection - modern model detected via product ID: ${typeName}`);
-      this.emit('printer-type-detected', { typeName, familyInfo: detectPrinterFamily(typeName) });
-      return {
-        success: true,
-        typeName,
-        printerInfo: {
-          Name: printer.name,
-          SerialNumber: printer.serialNumber,
-          TypeName: typeName,
-        } as unknown as ExtendedPrinterInfo,
-      };
+    if (known) {
+      const family = getModelSpec(known).family;
+      const needsSerialProbe = family === 'dual-api' && !printer.serialNumber;
+      if (!needsSerialProbe) {
+        const typeName = getModelDisplayName(known);
+        this.emit('printer-type-detected', { typeName, modelId: known });
+        return { success: true, modelId: known, typeName, name: printer.name };
+      }
     }
 
+    const probe = await this.probeM115(printer, timeout);
+    if (!probe) {
+      if (known) {
+        return {
+          success: false,
+          modelId: known,
+          typeName: getModelDisplayName(known),
+          error: 'The printer did not report its serial number. Enter it in the Add Printer form.',
+        };
+      }
+      // No answer the generic parser could read. The ff-api legacy connect probes again with
+      // the Adventurer 3 client and reports a plain error when nothing answers.
+      return { success: true, modelId: 'unknown', typeName: 'Legacy Printer' };
+    }
+
+    const modelId = known ?? this.modelFromTypeName(probe.typeName);
+    const typeName = modelId === 'generic-legacy' ? probe.typeName || 'Legacy Printer' : getModelDisplayName(modelId);
+    this.emit('printer-type-detected', { typeName, modelId });
+    return {
+      success: true,
+      modelId,
+      typeName,
+      name: probe.name || undefined,
+      serialNumber: probe.serialNumber || undefined,
+    };
+  }
+
+  /**
+   * Model from an M115 machine type. Modern types ("Adventurer 5M Pro") resolve through the
+   * ff-api name resolver; legacy types through its machine-type resolver.
+   */
+  private modelFromTypeName(typeName: string): PrinterModelId {
+    const byName = resolveModel({ modelName: typeName });
+    if (isModernModel(byName)) return byName;
+    return modelFromMachineType(typeName);
+  }
+
+  /** One unauthenticated M115 probe over the TCP channel. Returns null on any failure. */
+  private async probeM115(
+    printer: DiscoveredPrinter,
+    timeout: number
+  ): Promise<{ typeName: string; name: string; serialNumber: string } | null> {
+    const client = new FlashForgeClient(printer.ipAddress, {
+      ...(printer.commandPort !== undefined ? { port: printer.commandPort } : {}),
+      autoConnect: false,
+    });
     try {
-      // Always use legacy API for type detection
-      const tempClient = this.createLegacyClient(printer);
-      const connected = await tempClient.initControl();
-
-      if (!connected) {
-        this.emit('temporary-connection-failed', 'Failed to establish temporary connection');
-        return {
-          success: false,
-          error: 'Failed to establish temporary connection',
-        };
-      }
-
-      // Get printer info to determine type
-      const printerInfo = await tempClient.getPrinterInfo();
-      if (!printerInfo || !printerInfo.TypeName) {
-        void tempClient.dispose();
-        this.emit('temporary-connection-failed', 'Failed to get printer type information');
-        return {
-          success: false,
-          error: 'Failed to get printer type information',
-        };
-      }
-
-      const typeName = printerInfo.TypeName;
-      const familyInfo = detectPrinterFamily(typeName);
-
-      console.log('Temporary connection - extracted printer info:', {
-        TypeName: printerInfo.TypeName,
-        Name: printerInfo.Name,
-        SerialNumber: printerInfo.SerialNumber,
-        is5MFamily: familyInfo.is5MFamily,
-      });
-
-      this.emit('printer-type-detected', { typeName, familyInfo });
-
-      // For legacy printers, we can reuse this connection
-      if (!familyInfo.is5MFamily) {
-        return {
-          success: true,
-          typeName,
-          printerInfo: {
-            ...(printerInfo as unknown as Record<string, unknown>),
-            _reuseableClient: tempClient, // Store for reuse
-          },
-        };
-      } else {
-        // 5M family - dispose temp client, will create new one
-        // But first ensure we have critical information for dual API connection
-        if (!printerInfo.SerialNumber || printerInfo.SerialNumber.trim() === '') {
-          console.warn('Warning: No serial number found in printer info for 5M family printer');
-          console.warn('This may cause dual API connection to fail');
-        }
-
-        void tempClient.dispose();
-
-        // Add a small delay after disposing temp client to ensure clean state
-        await new Promise((resolve) => setTimeout(resolve, 200));
-
-        return {
-          success: true,
-          typeName,
-          printerInfo: printerInfo as unknown as ExtendedPrinterInfo,
-        };
-      }
+      const ok = await Promise.race([
+        client.initControl(),
+        new Promise<boolean>((resolve) => setTimeout(() => resolve(false), timeout)),
+      ]);
+      if (!ok) return null;
+      const info = await client.getPrinterInfo();
+      if (!info || !info.TypeName) return null;
+      return { typeName: info.TypeName, name: info.Name, serialNumber: info.SerialNumber };
     } catch (error) {
-      const errorMessage = getConnectionErrorMessage(error);
-      this.emit('temporary-connection-failed', errorMessage);
-      return {
-        success: false,
-        error: errorMessage,
-      };
+      console.warn(`[Connection] M115 probe failed for ${printer.ipAddress}: ${getConnectionErrorMessage(error)}`);
+      return null;
+    } finally {
+      await client.dispose();
     }
   }
 
   /**
-   * Establish final connection based on printer type
-   * Returns both primary and secondary clients for dual API connections
+   * Establish the final connection through ff-api.
+   * @param modelId Model from identification; `unknown` lets ff-api resolve it.
+   * @throws Error with a plain-language reason when the connection fails.
    */
   public async establishFinalConnection(
     printer: DiscoveredPrinter,
-    typeName: string,
-    is5MFamily: boolean,
-    checkCode: string,
-    forceLegacyMode: boolean,
-    modelType?: PrinterModelType
-  ): Promise<ConnectionClients | null> {
-    this.emit('final-connection-started', { printer, typeName });
+    modelId: PrinterModelId,
+    options: FinalConnectionOptions
+  ): Promise<PrinterBackend> {
+    this.emit('final-connection-started', { printer, modelId });
+
+    const known = modelId !== 'unknown' ? modelId : undefined;
+    const family = known ? getModelSpec(known).family : undefined;
+    // HTTP-only printers have no TCP server, so force-legacy can never work for them.
+    let forceLegacy = options.forceLegacyMode;
+    if (forceLegacy && family === 'http-only') {
+      console.warn(`Ignoring forceLegacyMode for HTTP-only model ${modelId}: it has no TCP server`);
+      forceLegacy = false;
+    }
+    const modern = family === 'dual-api' || family === 'http-only';
 
     try {
-      // Resolve the model first. Fall back to the type name when no model type was
-      // passed (manual IP connections that never resolved a product ID).
-      const resolvedModelType = modelType ?? detectPrinterModelType(typeName);
-      const httpOnly = isHttpOnlyModel(resolvedModelType);
-
-      // HTTP-only models (Creator 5 / 5 Pro) have NO legacy TCP server, so they can
-      // never use the legacy path. A stale `forceLegacyMode` flag (e.g. a record
-      // saved as legacy under an older build) or a missed 5M-family detection would
-      // otherwise route them to establishLegacyConnection and hang forever on port
-      // 8899. For these models HTTP always wins, regardless of forceLegacyMode.
-      if (httpOnly) {
-        if (forceLegacyMode) {
-          console.warn(
-            `Ignoring forceLegacyMode for HTTP-only model ${resolvedModelType}: it has no legacy TCP server`
-          );
-        }
-        return await this.establishDualAPIConnection(printer, checkCode, true);
-      }
-
-      if (is5MFamily && !forceLegacyMode) {
-        return await this.establishDualAPIConnection(printer, checkCode, false);
-      } else {
-        return await this.establishLegacyConnection(printer);
-      }
-    } catch (error) {
-      console.error('Failed to establish final connection:', error);
-      this.emit('final-connection-failed', error);
-      return null;
-    }
-  }
-
-  /**
-   * Establish dual API connection for 5M family printers
-   */
-  private async establishDualAPIConnection(
-    printer: DiscoveredPrinter,
-    checkCode: string,
-    httpOnly = false
-  ): Promise<ConnectionClients> {
-    console.log(`Creating ${httpOnly ? 'HTTP-only' : 'dual'} API connection for 5M family printer`);
-    console.log('Connection details:', {
-      ipAddress: printer.ipAddress,
-      serialNumber: printer.serialNumber,
-      name: printer.name,
-      hasValidSerial: !!(printer.serialNumber && printer.serialNumber.trim() !== ''),
-      httpOnly,
-    });
-
-    // Validate that we have a valid serial number for FiveMClient
-    if (!printer.serialNumber || printer.serialNumber.trim() === '') {
-      console.error('Cannot create FiveMClient without valid serial number');
-      throw new Error('Serial number is required for dual API connection but was not provided');
-    }
-
-    // Primary client: FiveMClient for new API operations
-    const primaryClient = this.createFiveMClient(printer, checkCode, httpOnly);
-
-    try {
-      console.log('Initializing FiveMClient...');
-      const initialized = await primaryClient.initialize();
-      if (!initialized) {
-        console.error('FiveMClient initialization returned false');
-        throw new Error('Failed to initialize 5M client - initialization returned false');
-      }
-      console.log('FiveMClient initialized successfully');
-
-      console.log('Initializing FiveMClient control...');
-      const controlOk = await primaryClient.initControl();
-      if (!controlOk) {
-        console.error('FiveMClient control initialization failed');
-        throw new Error('Failed to initialize 5M control - initControl returned false');
-      }
-      console.log('FiveMClient control initialized successfully');
-
-      // HTTP-only models (Creator 5 / 5 Pro) have no legacy TCP server — there is
-      // no secondary client to create. The HTTP client is the whole connection.
-      if (httpOnly) {
-        console.log('HTTP-only connection established (no secondary TCP client)');
-        this.emit('dual-api-connection-established', {
+      const backend = await connectPrinter(
+        {
           ipAddress: printer.ipAddress,
-          serialNumber: printer.serialNumber,
-        });
-        return { primaryClient };
-      }
-
-      // Add a small delay to ensure primary client is fully ready
-      await new Promise((resolve) => setTimeout(resolve, 500));
-
-      // Secondary client: FlashForgeClient for legacy API operations (G-code commands)
-      console.log('Initializing secondary FlashForgeClient...');
-      const secondaryClient = this.createLegacyClient(printer);
-      const legacyConnected = await secondaryClient.initControl();
-      if (!legacyConnected) {
-        console.error('Secondary FlashForgeClient initialization failed');
-        // If secondary client fails, dispose primary and fail
-        try {
-          await primaryClient.dispose();
-        } catch (disposeError) {
-          console.error('Error disposing primary client after secondary failure:', disposeError);
+          serialNumber: printer.serialNumber || undefined,
+          model: known,
+          eventPort: printer.eventPort,
+          commandPort: printer.commandPort,
+        },
+        {
+          checkCode: modern && !forceLegacy ? options.checkCode : undefined,
+          forceLegacy,
         }
-        throw new Error('Failed to initialize legacy client for dual API');
-      }
-      console.log('Secondary FlashForgeClient initialized successfully');
-
-      console.log('Both clients initialized successfully for dual API');
-      this.emit('dual-api-connection-established', {
+      );
+      this.emit('final-connection-established', {
         ipAddress: printer.ipAddress,
-        serialNumber: printer.serialNumber,
+        model: backend.model,
+        family: backend.family,
       });
-
-      return {
-        primaryClient,
-        secondaryClient,
-      };
+      return backend;
     } catch (error) {
-      console.error('Error in establishDualAPIConnection:', error);
-      // Clean up on failure
-      try {
-        await primaryClient.dispose();
-      } catch (disposeError) {
-        console.error('Error disposing primary client after error:', disposeError);
-      }
-
-      // Provide more specific error information
-      if (error instanceof Error) {
-        throw new Error(`Dual API connection failed: ${error.message}`);
-      } else {
-        throw new Error(`Dual API connection failed: ${String(error)}`);
-      }
+      this.emit('final-connection-failed', error);
+      throw new Error(getConnectionErrorMessage(error));
     }
-  }
-
-  /**
-   * Establish legacy connection for non-5M printers
-   */
-  private async establishLegacyConnection(printer: DiscoveredPrinter): Promise<ConnectionClients> {
-    console.log('Creating single legacy API connection');
-
-    // Try to reuse temporary connection if available
-    const tempInfo = await this.createTemporaryConnection(printer);
-    if (tempInfo.success && tempInfo.printerInfo?._reuseableClient) {
-      console.log('Reusing temporary connection for legacy printer');
-      this.emit('legacy-connection-reused');
-      return {
-        primaryClient: tempInfo.printerInfo._reuseableClient as FlashForgeClient,
-      };
-    } else {
-      // Create new legacy connection
-      const primaryClient = this.createLegacyClient(printer);
-      const connected = await primaryClient.initControl();
-
-      if (!connected) {
-        throw new Error('Failed to initialize legacy client');
-      }
-
-      this.emit('legacy-connection-established');
-      return {
-        primaryClient,
-      };
-    }
-  }
-
-  /**
-   * Send logout command to legacy client
-   */
-  public async sendLogoutCommand(client: FlashForgeClient): Promise<void> {
-    try {
-      await client.sendRawCmd('~M602');
-      console.log('Logout command sent successfully');
-    } catch (error) {
-      console.warn('Failed to send logout command:', error);
-      // Don't throw - continue with disconnect even if logout fails
-    }
-  }
-
-  /**
-   * Dispose client connections safely
-   */
-  public async disposeClients(
-    primaryClient: FiveMClient | FlashForgeClient | null,
-    secondaryClient: FlashForgeClient | null,
-    clientType?: string
-  ): Promise<void> {
-    // Send logout to legacy clients before disposal
-    if (clientType === 'legacy' && primaryClient) {
-      await this.sendLogoutCommand(primaryClient as FlashForgeClient);
-      await new Promise((resolve) => setTimeout(resolve, 200)); // Give time to process
-    }
-
-    if (secondaryClient) {
-      await this.sendLogoutCommand(secondaryClient);
-      await new Promise((resolve) => setTimeout(resolve, 200));
-    }
-
-    // Dispose clients
-    if (primaryClient) {
-      try {
-        void primaryClient.dispose();
-      } catch (error) {
-        console.error('Error disposing primary client:', error);
-      }
-    }
-
-    if (secondaryClient) {
-      try {
-        void secondaryClient.dispose();
-      } catch (error) {
-        console.error('Error disposing secondary client:', error);
-      }
-    }
-
-    this.emit('clients-disposed');
   }
 }
 
-// Export singleton getter function
 export const getConnectionEstablishmentService = (): ConnectionEstablishmentService => {
   return ConnectionEstablishmentService.getInstance();
 };

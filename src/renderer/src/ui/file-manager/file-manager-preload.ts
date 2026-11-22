@@ -16,7 +16,7 @@ import type {
   FileManagerRenameResult,
   FileManagerStorageKind,
   FileManagerThumbnailResult,
-} from '@shared/types/file-manager.js';
+} from '@ghosttypes/ff-api';
 
 const fileManagerAPI = {
   getCapabilities: async (): Promise<FileManagerCapabilities> => {

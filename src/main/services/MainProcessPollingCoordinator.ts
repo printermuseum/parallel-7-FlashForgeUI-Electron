@@ -25,7 +25,12 @@ import { getPrinterBackendManager } from '../managers/PrinterBackendManager.js';
 import { getPrinterContextManager } from '../managers/PrinterContextManager.js';
 import { getWebUIManager } from '../webui/server/WebUIManager.js';
 import { getPrinterNotificationCoordinator } from './notifications/index.js';
-import { printerDataTransformer } from './PrinterDataTransformer.js';
+import {
+  createDefaultMaterialStation,
+  createDefaultPrinterStatus,
+  toPollingMaterialStation,
+  toPollingPrinterStatus,
+} from './snapshot-display.js';
 
 /**
  * Polling coordinator that runs in the main process
@@ -45,8 +50,8 @@ export class MainProcessPollingCoordinator extends EventEmitter {
 
   // Cache for last polling data
   private lastPollingData: PollingData = {
-    printerStatus: printerDataTransformer.createDefaultStatus(),
-    materialStation: printerDataTransformer.createDefaultMaterialStation(),
+    printerStatus: createDefaultPrinterStatus(),
+    materialStation: createDefaultMaterialStation(),
     thumbnailData: null,
     isConnected: false,
     isInitializing: false,
@@ -119,8 +124,8 @@ export class MainProcessPollingCoordinator extends EventEmitter {
 
     // Clear cached data with defaults
     this.lastPollingData = {
-      printerStatus: printerDataTransformer.createDefaultStatus(),
-      materialStation: printerDataTransformer.createDefaultMaterialStation(),
+      printerStatus: createDefaultPrinterStatus(),
+      materialStation: createDefaultMaterialStation(),
       thumbnailData: null,
       isConnected: false,
       isInitializing: false,
@@ -183,30 +188,13 @@ export class MainProcessPollingCoordinator extends EventEmitter {
     }
 
     try {
-      // Get printer status from backend
+      // One ff-api status read feeds both the printer status and the material station.
       const statusResult = await this.backendManager.getPrinterStatus(contextId);
-
-      // Get material station status
-      const materialStationRaw = this.backendManager.getMaterialStationStatus(contextId);
-      let materialStation: MaterialStationStatus | null = null;
-
-      if (materialStationRaw) {
-        // Transform to polling type format
-        materialStation = {
-          connected: materialStationRaw.connected,
-          slots: materialStationRaw.slots.map((slot) => ({
-            slotId: slot.slotId,
-            isEmpty: slot.isEmpty,
-            materialType: slot.materialType,
-            materialColor: slot.materialColor,
-            isActive: slot.slotId === materialStationRaw.activeSlot,
-          })),
-          activeSlot: materialStationRaw.activeSlot,
-          errorMessage: materialStationRaw.errorMessage,
-          lastUpdate: new Date(),
-          printerModelType: materialStationRaw.printerModelType,
-        };
-      }
+      const snapshot = statusResult.success ? (statusResult.snapshot ?? null) : null;
+      const modelType = this.backendManager.getBackendForContext(contextId)?.modelType;
+      const materialStation: MaterialStationStatus | null = snapshot
+        ? toPollingMaterialStation(snapshot, modelType)
+        : null;
 
       // Get model preview if available
       let thumbnailData: string | null = null;
@@ -216,21 +204,16 @@ export class MainProcessPollingCoordinator extends EventEmitter {
         // Ignore thumbnail errors
       }
 
-      // Transform the data
-      let printerStatus: PrinterStatus | null = null;
-      if (statusResult.success && statusResult.status) {
-        printerStatus = printerDataTransformer.transformPrinterStatus(statusResult.status);
-      } else {
-        // Always provide default status structure when not connected or no data
-        printerStatus = printerDataTransformer.createDefaultStatus();
-      }
+      // Map the snapshot to the display shapes
+      // Always provide a status structure, also when not connected or no data
+      const printerStatus: PrinterStatus = snapshot ? toPollingPrinterStatus(snapshot) : createDefaultPrinterStatus();
 
       // Create polling data with all fields populated
       const pollingData: PollingData = {
         printerStatus, // Always non-null now
-        materialStation: materialStation || printerDataTransformer.createDefaultMaterialStation(),
+        materialStation: materialStation || createDefaultMaterialStation(),
         thumbnailData,
-        isConnected: statusResult.success && !!statusResult.status,
+        isConnected: snapshot !== null,
         isInitializing: false,
         lastPolled: new Date(),
       };

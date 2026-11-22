@@ -18,7 +18,7 @@
  */
 
 import { ipcMain } from 'electron';
-import type { FileManagerStorageKind } from '@shared/types/file-manager.js';
+import type { FileManagerStorageKind } from '@ghosttypes/ff-api';
 import { getPrinterContextManager } from '../../managers/PrinterContextManager.js';
 import { type FileManagerTarget, getFileManagerService } from '../../services/FileManagerService.js';
 import { createFileManagerWindow } from '../../windows/factories/UtilityWindowFactory.js';

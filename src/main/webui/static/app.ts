@@ -96,13 +96,7 @@ export interface WebSocketMessage {
 }
 
 /** Lifecycle phase of an in-flight printer reboot (see printer-power routes). */
-export type RebootPhase =
-  | 'rebooting'
-  | 'reconnecting'
-  | 'reconnecting-services'
-  | 'success'
-  | 'timeout'
-  | 'failed';
+export type RebootPhase = 'rebooting' | 'reconnecting' | 'reconnecting-services' | 'success' | 'timeout' | 'failed';
 
 /** Payload carried by REBOOT_STATUS WebSocket broadcasts. */
 export interface RebootStatusPayload {
@@ -161,14 +155,12 @@ export interface PrinterFeatures {
   canPause: boolean;
   canResume: boolean;
   canCancel: boolean;
-  ledUsesLegacyAPI?: boolean; // Whether custom LED control is enabled
+  ledUsesLegacyAPI?: boolean; // The light uses the legacy TCP channel (legacy printers)
   hasMultiTool?: boolean; // Creator 5 series — gates the per-tool temperature card
   isCreator5Pro?: boolean; // Creator 5 Pro — gates the read-only TVOC display
   /** Raw G-code passthrough availability; gates the Home Axes (~G28) button. */
   gcodeCommands?: {
     available: boolean;
-    usesLegacyAPI: boolean;
-    supportedCommands: readonly string[];
   };
 }
 
@@ -499,8 +491,7 @@ async function initialize(): Promise<void> {
     },
     onMaterialMatchingConfirm: () => confirmMaterialMatching(),
     onTemperatureSubmit: (target, temperature) => {
-      const endpoint =
-        target.kind === 'tool' ? `temperature/tool/${target.index}` : `temperature/${target.kind}`;
+      const endpoint = target.kind === 'tool' ? `temperature/tool/${target.index}` : `temperature/${target.kind}`;
       return sendPrinterCommand(endpoint, { temperature });
     },
   };

@@ -14,7 +14,7 @@
  */
 
 import type { ThemeColors } from '@shared/types/config.js';
-import type { ActiveSpoolData, SpoolResponse, SpoolSearchQuery } from '@shared/types/spoolman.js';
+import type { ActiveSpoolData, SpoolResponse, SpoolSearchQuery } from '@ghosttypes/ff-api';
 import { initializeLucideIconsFromGlobal } from '../shared/lucide.js';
 import { applyDialogTheme } from '../shared/theme-utils.js';
 

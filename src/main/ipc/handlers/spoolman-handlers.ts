@@ -17,7 +17,7 @@
  * - `spoolman:select-spool` - Broadcast selected spool to renderers
  */
 
-import type { ActiveSpoolData, SpoolSearchQuery } from '@shared/types/spoolman.js';
+import type { ActiveSpoolData, SpoolSearchQuery } from '@ghosttypes/ff-api';
 import type { SpoolmanStationStatus } from '@shared/types/spoolman-tracking';
 import { BrowserWindow, ipcMain } from 'electron';
 import { getConfigManager } from '../../managers/ConfigManager.js';
@@ -212,9 +212,7 @@ export function registerSpoolmanHandlers(): void {
       disabledReason: null,
       // Material-station contexts (Creator 5 series, AD5X with station) use
       // the per-job tracking view instead of the single active spool.
-      station: service.isStationContext(targetContextId)
-        ? buildStationStatus(targetContextId)
-        : null,
+      station: service.isStationContext(targetContextId) ? buildStationStatus(targetContextId) : null,
     };
   });
 

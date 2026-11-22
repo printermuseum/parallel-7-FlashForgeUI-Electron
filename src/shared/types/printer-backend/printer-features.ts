@@ -1,23 +1,21 @@
 /**
  * @fileoverview Printer feature capability definitions and configuration interfaces.
  *
- * Defines comprehensive feature sets available across different FlashForge printer models including
- * camera streaming, LED control, filtration, G-code execution, status monitoring, job management,
- * and material station support. Each feature includes availability flags, API routing information,
- * and model-specific configuration options. Supports feature overrides from user settings.
+ * The hardware capabilities of a printer come from ff-api (`PrinterCapabilities`: `available`,
+ * `controllable` and a `reason` per feature). The app adds only the camera stream URLs, which
+ * combine what the printer reports with the per-printer user settings (custom camera URL).
+ * User settings are app settings, never capabilities.
  *
  * Key exports:
- * - PrinterFeatureSet: Complete feature configuration for a printer instance
- * - MaterialStationStatus: AD5X material station slot information
+ * - PrinterFeatureSet: ff-api capabilities plus the camera URLs for one printer
+ * - MaterialStationStatus: material station slot information (native 1-based slot IDs)
  * - FeatureAvailabilityResult: UI query results for feature availability
- * - CameraFeature/LEDControlFeature: Individual feature configurations
+ * - CameraFeature: camera URL configuration
  * - FeatureDisableReason: User-facing explanations for unavailable features
  */
 
-// src/types/printer-backend/printer-features.ts
-// Type definitions for printer feature management and capabilities
-
-import type { PrinterModelType } from './backend-operations.js';
+import type { PrinterCapabilities } from '@ghosttypes/ff-api';
+import type { PrinterModelType } from '../printer.js';
 
 /**
  * Printer feature types that can be available on different printer models
@@ -42,76 +40,13 @@ export interface CameraFeature {
 }
 
 /**
- * LED control feature configuration
- */
-export interface LEDControlFeature {
-  readonly builtin: boolean;
-  readonly customControlEnabled: boolean;
-  readonly usesLegacyAPI: boolean;
-}
-
-/**
- * Filtration control feature configuration
- */
-export interface FiltrationFeature {
-  readonly available: boolean;
-  readonly controllable: boolean;
-  readonly reason?: string; // Why not available/controllable
-}
-
-/**
- * G-code command feature configuration
- */
-export interface GCodeCommandFeature {
-  readonly available: boolean;
-  readonly usesLegacyAPI: boolean;
-  readonly supportedCommands: readonly string[]; // G1, M104, etc.
-}
-
-/**
- * Status monitoring feature configuration
- */
-export interface StatusMonitoringFeature {
-  readonly available: boolean;
-  readonly usesNewAPI: boolean;
-  readonly usesLegacyAPI: boolean;
-  readonly realTimeUpdates: boolean;
-}
-
-/**
- * Job management feature configuration
- */
-export interface JobManagementFeature {
-  readonly localJobs: boolean;
-  readonly recentJobs: boolean;
-  readonly uploadJobs: boolean;
-  readonly startJobs: boolean;
-  readonly pauseResume: boolean;
-  readonly cancelJobs: boolean;
-  readonly usesNewAPI: boolean;
-}
-
-/**
- * Material station feature configuration (AD5X specific)
- */
-export interface MaterialStationFeature {
-  readonly available: boolean;
-  readonly slotCount: number;
-  readonly perSlotInfo: boolean;
-  readonly materialDetection: boolean;
-}
-
-/**
- * Complete feature set for a printer
+ * Features of one connected printer
  */
 export interface PrinterFeatureSet {
+  /** Hardware capabilities from ff-api (light, filtration, chamber, material station, G-code, ...). */
+  readonly capabilities: PrinterCapabilities;
+  /** Camera stream URLs: printer-reported, probed, or set by the user. */
   readonly camera: CameraFeature;
-  readonly ledControl: LEDControlFeature;
-  readonly filtration: FiltrationFeature;
-  readonly gcodeCommands: GCodeCommandFeature;
-  readonly statusMonitoring: StatusMonitoringFeature;
-  readonly jobManagement: JobManagementFeature;
-  readonly materialStation: MaterialStationFeature;
 }
 
 /**
@@ -130,7 +65,6 @@ export interface FeatureAvailabilityResult {
 export interface FeatureOverrideSettings {
   readonly customCameraEnabled: boolean;
   readonly customCameraUrl: string;
-  readonly customLEDControlEnabled: boolean;
   readonly forceLegacyMode: boolean;
 }
 
@@ -138,7 +72,7 @@ export interface FeatureOverrideSettings {
  * Material station slot information (AD5X)
  */
 export interface MaterialSlotInfo {
-  readonly slotId: number; // 1-based slot ID from API (1, 2, 3, 4)
+  readonly slotId: number; // The printer's native 1-based slot ID (1, 2, 3, 4)
   readonly materialType: string | null; // Material name from API (PLA, ABS, etc)
   readonly materialColor: string | null; // Hex color string from API
   readonly isEmpty: boolean; // Inverted from API's hasFilament

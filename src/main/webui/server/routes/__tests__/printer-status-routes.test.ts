@@ -3,6 +3,7 @@
  * payloads, command responses, and backend-availability guard rails.
  */
 
+import { resolveCapabilities } from '@ghosttypes/ff-api';
 import express from 'express';
 import { registerPrinterStatusRoutes } from '../printer-status-routes.js';
 import { startTestServer } from '../test-server.js';
@@ -14,43 +15,42 @@ describe('printer-status-routes', () => {
         isBackendReady: jest.fn().mockReturnValue(true),
         getPrinterStatus: jest.fn().mockResolvedValue({
           success: true,
-          status: {
-            printerState: 'printing',
-            bedTemperature: 60,
-            nozzleTemperature: 220,
-            progress: 42,
-            currentJob: 'demo.gcode',
-            remainingTime: 120,
-            currentLayer: 12,
-            totalLayers: 40,
-            bedTargetTemperature: 65,
-            nozzleTargetTemperature: 225,
-            printDuration: 600,
-            filtration: {
-              mode: 'internal',
+          // ff-api PrinterSnapshot (only the fields the route reads)
+          snapshot: {
+            state: 'Printing',
+            temperatures: {
+              bed: { current: 60, target: 65, isHeating: true },
+              extruder: { current: 220, target: 225, isHeating: true },
+              chamber: null,
             },
-            estimatedRightWeight: 18.5,
-            estimatedRightLen: 1250,
-            cumulativeFilament: 321,
-            cumulativePrintTime: 654,
-            printEta: '04:48',
+            toolTemps: [{ current: 220, target: 225, isHeating: true }],
+            filtration: { available: true, mode: 'internal', tvocLevel: 0 },
+            job: {
+              fileName: 'demo.gcode',
+              isActive: true,
+              thumbnailUrl: '',
+              progress: {
+                percentage: 42,
+                currentLayer: 12,
+                totalLayers: 40,
+                timeRemainingMinutes: 120,
+                elapsedSeconds: 600,
+                weightUsed: 18.5,
+                lengthUsed: 1.25,
+                formattedEta: '04:48',
+                completionTime: null,
+              },
+            },
+            cumulative: { totalPrintTimeMinutes: 654, totalFilamentMeters: 321 },
           },
         }),
         getFeatures: jest.fn().mockReturnValue({
-          ledControl: {
-            customControlEnabled: true,
-            usesLegacyAPI: false,
-          },
-          jobManagement: {
-            pauseResume: true,
-            cancelJobs: true,
-          },
+          capabilities: resolveCapabilities('adventurer-5m-pro'),
+          camera: { oemStreamUrl: '', fallbackStreamUrl: '', customUrl: null, customEnabled: false },
         }),
+        getBackendForContext: jest.fn().mockReturnValue({ modelType: 'adventurer-5m-pro' }),
         isFeatureAvailable: jest.fn().mockImplementation((_contextId: string, feature: string) => {
           return feature === 'camera' || feature === 'led-control' || feature === 'filtration';
-        }),
-        getBackendStatus: jest.fn().mockReturnValue({
-          capabilities: { modelType: 'adventurer-5m' },
         }),
         configureMaterialSlot: jest.fn().mockResolvedValue({ success: true }),
         getMaterialStationStatus: jest.fn().mockReturnValue({
@@ -93,7 +93,7 @@ describe('printer-status-routes', () => {
     expect(body).toEqual({
       success: true,
       status: {
-        printerState: 'printing',
+        printerState: 'Printing',
         bedTemperature: 60,
         bedTargetTemperature: 65,
         nozzleTemperature: 220,
@@ -112,6 +112,8 @@ describe('printer-status-routes', () => {
         formattedEta: '04:48',
         completionTime: null,
         elapsedTimeSeconds: 600,
+        isCreator5Pro: false,
+        tvocLevel: 0,
       },
     });
   });
@@ -140,9 +142,10 @@ describe('printer-status-routes', () => {
         canPause: true,
         canResume: true,
         canCancel: true,
-        ledUsesLegacyAPI: true,
+        ledUsesLegacyAPI: false,
         hasMultiTool: false,
         isCreator5Pro: false,
+        gcodeCommands: { available: true },
       },
     });
   });
