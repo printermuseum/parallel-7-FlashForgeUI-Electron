@@ -44,7 +44,10 @@ import {
 import { applyPerPrinterDefaults, hasMissingDefaults } from '@shared/utils/printerSettingsDefaults.js';
 import { EventEmitter } from 'events';
 import { getAutoConnectService } from '../services/AutoConnectService.js';
-import { getConnectionEstablishmentService } from '../services/ConnectionEstablishmentService.js';
+import {
+  getConnectionEstablishmentService,
+  isConnectionCancelled,
+} from '../services/ConnectionEstablishmentService.js';
 import { getConnectionStateManager } from '../services/ConnectionStateManager.js';
 import { getDebugLogService } from '../services/DebugLogService.js';
 import { getDialogIntegrationService } from '../services/DialogIntegrationService.js';
@@ -387,6 +390,10 @@ export class ConnectionFlowManager extends EventEmitter {
                   console.log(`Successfully connected directly to ${lastUsedPrinter.Name}`);
                   return result;
                 }
+                if (result.cancelled) {
+                  this.loadingManager.hide();
+                  return result;
+                }
                 console.log(`Direct connection to ${lastUsedPrinter.Name} failed: ${result.error}`);
                 this.loadingManager.showError(
                   `Direct connection to ${lastUsedPrinter.Name} failed: ${result.error}`,
@@ -535,7 +542,7 @@ export class ConnectionFlowManager extends EventEmitter {
       if (result.success) {
         await this.savedPrinterService.updateLastConnected(savedDetails.SerialNumber);
         this.emit('auto-connect-succeeded', savedDetails.Name);
-      } else {
+      } else if (!result.cancelled) {
         this.emit('auto-connect-failed', result.error || 'Unknown error');
       }
 
@@ -727,6 +734,15 @@ export class ConnectionFlowManager extends EventEmitter {
         clientInstance: backend,
       };
     } catch (error) {
+      // End flow tracking on error
+      this.endFlow(flowId);
+
+      if (isConnectionCancelled(error)) {
+        this.loadingManager.hide();
+        console.log(`[ConnectionFlow] Connection to ${discoveredPrinter.ipAddress} cancelled`);
+        return { success: false, cancelled: true, error: 'Connection cancelled' };
+      }
+
       const errorMessage = getConnectionErrorMessage(error);
       this.loadingManager.showError(`Connection failed: ${errorMessage}`, 5000);
       this.emit('connection-failed', errorMessage);
@@ -738,9 +754,6 @@ export class ConnectionFlowManager extends EventEmitter {
         errorMessage,
         error instanceof Error ? error : undefined
       );
-
-      // End flow tracking on error
-      this.endFlow(flowId);
 
       return { success: false, error: errorMessage };
     }
@@ -966,11 +979,16 @@ export class ConnectionFlowManager extends EventEmitter {
         clientInstance: backend,
       };
     } catch (error) {
-      const errorMessage = getConnectionErrorMessage(error);
-      this.emit('auto-connect-failed', errorMessage);
-
       // End flow tracking on error
       this.endFlow(flowId);
+
+      if (isConnectionCancelled(error)) {
+        console.log(`[ConnectionFlow] Connection to ${details.Name} cancelled`);
+        return { success: false, cancelled: true, error: 'Connection cancelled' };
+      }
+
+      const errorMessage = getConnectionErrorMessage(error);
+      this.emit('auto-connect-failed', errorMessage);
 
       return { success: false, error: errorMessage };
     }
@@ -1126,6 +1144,8 @@ export class ConnectionFlowManager extends EventEmitter {
             } else {
               console.error(`[Headless] Connection succeeded but no active context found for ${savedPrinter.Name}`);
             }
+          } else if (result.cancelled) {
+            console.log(`[Headless] Connection to ${savedPrinter.Name} cancelled`);
           } else {
             console.error(`[Headless] Failed to connect to ${savedPrinter.Name}: ${result.error}`);
           }
@@ -1211,7 +1231,11 @@ export class ConnectionFlowManager extends EventEmitter {
             forceLegacyMode: forceLegacyMode && isModernModel(identity.modelId),
           });
         } catch (error) {
-          console.error(`[Headless] Failed to establish connection to ${spec.ip}:`, error);
+          if (isConnectionCancelled(error)) {
+            console.log(`[Headless] Connection to ${spec.ip} cancelled`);
+          } else {
+            console.error(`[Headless] Failed to establish connection to ${spec.ip}:`, error);
+          }
           this.endFlow(flowId);
           continue;
         }

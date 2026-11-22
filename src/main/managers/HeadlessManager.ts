@@ -13,6 +13,7 @@ import type { PrinterClientType, PrinterDetails } from '@shared/types/printer.js
 import { applyPerPrinterDefaults } from '@shared/utils/printerSettingsDefaults.js';
 import { EventEmitter } from 'events';
 import { cameraIPCHandler } from '../ipc/camera-ipc-handler.js';
+import { getConnectionEstablishmentService } from '../services/ConnectionEstablishmentService.js';
 import { initializeContextServices } from '../services/ContextServiceInitializer.js';
 import { getDiscordNotificationService } from '../services/discord/index.js';
 import { getGo2rtcService } from '../services/Go2rtcService.js';
@@ -346,6 +347,13 @@ export class HeadlessManager extends EventEmitter {
    * Gracefully shutdown headless mode
    */
   public async shutdown(): Promise<void> {
+    // Cancel connection attempts in progress (also during startup). ff-api closes their
+    // connections, so no printer stays locked by a half-open TCP login.
+    const cancelledConnects = getConnectionEstablishmentService().cancelPendingConnections();
+    if (cancelledConnects > 0) {
+      this.logger.logInfo(`Cancelled ${cancelledConnects} connection attempt(s)`);
+    }
+
     if (!this.isInitialized) {
       return;
     }

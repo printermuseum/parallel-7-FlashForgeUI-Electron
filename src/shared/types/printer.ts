@@ -114,6 +114,8 @@ export interface ConnectionResult {
   readonly printerDetails?: PrinterDetails;
   readonly clientInstance?: unknown;
   readonly error?: string;
+  /** The attempt was cancelled, not failed. Do not show an error for it. */
+  readonly cancelled?: boolean;
 }
 
 /**

@@ -37,6 +37,7 @@ import {
 } from './ipc/printer-context-handlers.js';
 import type { PollingData, PrinterStatus } from '@shared/types/polling.js';
 import type { AppConfig } from '@shared/types/config.js';
+import { getConnectionEstablishmentService } from './services/ConnectionEstablishmentService.js';
 import { getMultiContextPollingCoordinator } from './services/MultiContextPollingCoordinator.js';
 import { getMultiContextPrintStateMonitor } from './services/MultiContextPrintStateMonitor.js';
 import { getMultiContextNotificationCoordinator } from './services/MultiContextNotificationCoordinator.js';
@@ -1460,6 +1461,13 @@ app.on('window-all-closed', () => {
 // Cleanup when app is quitting
 app.on('before-quit', async () => {
   try {
+    // Cancel connection attempts in progress. ff-api closes their connections, so no
+    // printer stays locked by a half-open TCP login.
+    const cancelledConnects = getConnectionEstablishmentService().cancelPendingConnections();
+    if (cancelledConnects > 0) {
+      console.log(`Cancelled ${cancelledConnects} connection attempt(s) during app close`);
+    }
+
     // Remove the tray icon first so it does not linger in the status area during teardown
     getTrayService().destroy();
 
