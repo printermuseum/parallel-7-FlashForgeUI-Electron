@@ -83,7 +83,7 @@ export function updateFeatureVisibility(): void {
 
   const ledOn = $('btn-led-on') as HTMLButtonElement | null;
   const ledOff = $('btn-led-off') as HTMLButtonElement | null;
-  const ledEnabled = state.printerFeatures.hasLED || state.printerFeatures.ledUsesLegacyAPI || false;
+  const ledEnabled = state.printerFeatures.hasLED;
 
   if (ledOn) {
     ledOn.disabled = !ledEnabled;
@@ -164,9 +164,7 @@ export async function sendJobStartRequest(options: JobStartOptions): Promise<boo
         startNow: options.startNow,
         materialMappings: options.materialMappings,
         spoolAssignments:
-          options.spoolAssignments && options.spoolAssignments.length > 0
-            ? options.spoolAssignments
-            : undefined,
+          options.spoolAssignments && options.spoolAssignments.length > 0 ? options.spoolAssignments : undefined,
       }),
     });
 
@@ -214,8 +212,7 @@ async function handleCreator5TempButton(action: 'set' | 'off', button: HTMLButto
     return;
   }
 
-  const endpoint =
-    target.kind === 'tool' ? `temperature/tool/${target.index}/off` : `temperature/${target.kind}/off`;
+  const endpoint = target.kind === 'tool' ? `temperature/tool/${target.index}/off` : `temperature/${target.kind}/off`;
   await sendPrinterCommand(endpoint);
 }
 

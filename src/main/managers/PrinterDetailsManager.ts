@@ -5,7 +5,7 @@
  * - Multi-printer configuration persistence to printer_details.json
  * - Printer details validation and sanitization
  * - Last-used printer tracking (global and per-context)
- * - Per-printer settings storage (camera, LEDs, legacy mode)
+ * - Per-printer settings storage (camera, legacy mode)
  * - Runtime per-context last-used tracking
  * - Automatic migration of legacy single-printer configurations
  *
@@ -16,7 +16,7 @@
  * Storage structure:
  * - Global last-used printer serial number
  * - Per-printer details keyed by serial number
- * - Per-printer custom settings (camera URLs, LED configuration)
+ * - Per-printer custom settings (camera URLs, legacy mode)
  * - Runtime context-to-printer mapping (not persisted)
  *
  * The manager validates all printer details before persistence, ensuring required fields
@@ -35,6 +35,25 @@ import { app } from 'electron';
 import * as fs from 'fs';
 import * as path from 'path';
 import { detectPrinterModelType } from '../utils/PrinterUtils.js';
+
+/**
+ * Per-printer keys that older versions saved and this version no longer reads. They are
+ * dropped on load (whatever their value) and the file is saved again without them.
+ * - `customLedsEnabled`: the light now comes from the ff-api model, not a user setting.
+ */
+const REMOVED_PRINTER_KEYS = ['customLedsEnabled'] as const;
+
+/** Returns a copy without the removed keys, or the same object when it has none. */
+function withoutRemovedKeys<T extends object>(details: T): T {
+  if (!REMOVED_PRINTER_KEYS.some((key) => key in details)) {
+    return details;
+  }
+  const copy = { ...details } as Record<string, unknown>;
+  for (const key of REMOVED_PRINTER_KEYS) {
+    delete copy[key];
+  }
+  return copy as T;
+}
 
 /**
  * Manager for multi-printer details persistence
@@ -100,9 +119,6 @@ export class PrinterDetailsManager {
       return false;
     }
     if ('customCameraUrl' in detailsObj && typeof detailsObj.customCameraUrl !== 'string') {
-      return false;
-    }
-    if ('customLedsEnabled' in detailsObj && typeof detailsObj.customLedsEnabled !== 'boolean') {
       return false;
     }
     if ('forceLegacyMode' in detailsObj && typeof detailsObj.forceLegacyMode !== 'boolean') {
@@ -240,7 +256,7 @@ export class PrinterDetailsManager {
     const modelType = oldData.modelType || detectPrinterModelType(oldData.printerModel);
 
     const storedDetails: StoredPrinterDetails = {
-      ...normalizeCustomCameraSettings(oldData),
+      ...normalizeCustomCameraSettings(withoutRemovedKeys(oldData)),
       modelType,
       lastConnected: new Date().toISOString(),
     };
@@ -291,7 +307,7 @@ export class PrinterDetailsManager {
         const normalizedPrinters: MultiPrinterConfig['printers'] = {};
 
         for (const [serialNumber, printerData] of Object.entries(parsedData.printers)) {
-          const normalizedPrinterData = normalizeCustomCameraSettings(printerData);
+          const normalizedPrinterData = normalizeCustomCameraSettings(withoutRemovedKeys(printerData));
           if (JSON.stringify(printerData) !== JSON.stringify(normalizedPrinterData)) {
             needsResave = true;
           }

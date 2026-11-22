@@ -48,7 +48,6 @@ describe('PrinterBackendManager', () => {
       printerModel: 'Generic',
       customCameraEnabled: false,
       customCameraUrl: '',
-      customLedsEnabled: false,
       forceLegacyMode: false,
       ...overrides,
     };

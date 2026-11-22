@@ -20,7 +20,6 @@ import { getPrinterDetailsManager } from '../../managers/PrinterDetailsManager.j
 export interface PrinterSettings {
   customCameraEnabled?: boolean;
   customCameraUrl?: string;
-  customLedsEnabled?: boolean;
   forceLegacyMode?: boolean;
   webUIEnabled?: boolean;
   showCameraFps?: boolean;
@@ -53,7 +52,6 @@ export function initializePrinterSettingsHandlers(): void {
       const settings: PrinterSettings = applyPerPrinterDefaults({
         customCameraEnabled: details.customCameraEnabled ?? PER_PRINTER_SETTINGS_DEFAULTS.customCameraEnabled,
         customCameraUrl: details.customCameraUrl ?? PER_PRINTER_SETTINGS_DEFAULTS.customCameraUrl,
-        customLedsEnabled: details.customLedsEnabled ?? PER_PRINTER_SETTINGS_DEFAULTS.customLedsEnabled,
         forceLegacyMode: details.forceLegacyMode ?? PER_PRINTER_SETTINGS_DEFAULTS.forceLegacyMode,
         webUIEnabled: details.webUIEnabled ?? PER_PRINTER_SETTINGS_DEFAULTS.webUIEnabled,
         showCameraFps: details.showCameraFps ?? PER_PRINTER_SETTINGS_DEFAULTS.showCameraFps,
@@ -88,7 +86,6 @@ export function initializePrinterSettingsHandlers(): void {
         ...settings,
         customCameraEnabled: settings.customCameraEnabled ?? PER_PRINTER_SETTINGS_DEFAULTS.customCameraEnabled,
         customCameraUrl: settings.customCameraUrl ?? PER_PRINTER_SETTINGS_DEFAULTS.customCameraUrl,
-        customLedsEnabled: settings.customLedsEnabled ?? PER_PRINTER_SETTINGS_DEFAULTS.customLedsEnabled,
         forceLegacyMode: settings.forceLegacyMode ?? PER_PRINTER_SETTINGS_DEFAULTS.forceLegacyMode,
         webUIEnabled: settings.webUIEnabled ?? PER_PRINTER_SETTINGS_DEFAULTS.webUIEnabled,
         showCameraFps: settings.showCameraFps ?? PER_PRINTER_SETTINGS_DEFAULTS.showCameraFps,

@@ -37,12 +37,10 @@ export class InputDependencySection {
       const customCameraEnabled = this.inputs.get('custom-camera')?.checked || false;
       this.setInputEnabled('custom-camera', true);
       this.setInputEnabled('custom-camera-url', customCameraEnabled);
-      this.setInputEnabled('custom-leds', true);
       this.setInputEnabled('force-legacy-api', true);
     } else {
       this.setInputEnabled('custom-camera', false);
       this.setInputEnabled('custom-camera-url', false);
-      this.setInputEnabled('custom-leds', false);
       this.setInputEnabled('force-legacy-api', false);
     }
 

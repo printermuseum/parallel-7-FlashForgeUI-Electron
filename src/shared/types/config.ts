@@ -21,7 +21,6 @@
  * - WebUI: WebUIEnabled, WebUIPort, WebUIPassword
  * - Integrations: DiscordSync, Spoolman
  * - Themes: DesktopTheme, WebUITheme
- * - Advanced: CustomLeds
  * - Auto-Update: CheckForUpdatesOnLaunch, UpdateChannel, AutoDownloadUpdates
  */
 
@@ -85,7 +84,6 @@ export interface AppConfig {
   readonly WebhookUrl: string;
   readonly CustomCamera: boolean;
   readonly CustomCameraUrl: string;
-  readonly CustomLeds: boolean;
   readonly DiscordUpdateIntervalMinutes: number;
   readonly WebUIEnabled: boolean;
   readonly WebUIPort: number;
@@ -127,7 +125,6 @@ export interface MutableAppConfig {
   WebhookUrl: string;
   CustomCamera: boolean;
   CustomCameraUrl: string;
-  CustomLeds: boolean;
   DiscordUpdateIntervalMinutes: number;
   WebUIEnabled: boolean;
   WebUIPort: number;
@@ -274,7 +271,6 @@ export const DEFAULT_CONFIG: AppConfig = {
   WebhookUrl: '',
   CustomCamera: false,
   CustomCameraUrl: '',
-  CustomLeds: false,
   DiscordUpdateIntervalMinutes: 5,
   WebUIEnabled: false,
   WebUIPort: 3000,

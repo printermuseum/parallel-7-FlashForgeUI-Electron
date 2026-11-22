@@ -41,7 +41,6 @@ export interface SeededPrinter {
   forceLegacyMode?: boolean;
   webUIEnabled?: boolean;
   customCameraEnabled?: boolean;
-  customLedsEnabled?: boolean;
 }
 
 export interface LaunchedApp {

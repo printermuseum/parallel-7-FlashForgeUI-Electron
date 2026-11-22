@@ -164,7 +164,6 @@ export class HeadlessManager extends EventEmitter {
       // Spread all per-printer settings from saved data
       customCameraEnabled: lastUsedPrinter.customCameraEnabled,
       customCameraUrl: lastUsedPrinter.customCameraUrl,
-      customLedsEnabled: lastUsedPrinter.customLedsEnabled,
       forceLegacyMode: lastUsedPrinter.forceLegacyMode,
       webUIEnabled: lastUsedPrinter.webUIEnabled,
       showCameraFps: lastUsedPrinter.showCameraFps,
@@ -202,7 +201,6 @@ export class HeadlessManager extends EventEmitter {
         // Spread all per-printer settings from saved data
         customCameraEnabled: saved.customCameraEnabled,
         customCameraUrl: saved.customCameraUrl,
-        customLedsEnabled: saved.customLedsEnabled,
         forceLegacyMode: saved.forceLegacyMode,
         webUIEnabled: saved.webUIEnabled,
         showCameraFps: saved.showCameraFps,

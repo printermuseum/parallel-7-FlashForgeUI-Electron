@@ -37,7 +37,6 @@ describe('printerSettingsDefaults', () => {
       Name: 'Printer',
       customCameraEnabled: true,
       customCameraUrl: 'http://192.168.1.10:8080/?action=stream',
-      customLedsEnabled: true,
       forceLegacyMode: true,
       webUIEnabled: false,
       showCameraFps: true,
@@ -45,7 +44,6 @@ describe('printerSettingsDefaults', () => {
 
     expect(result.customCameraEnabled).toBe(true);
     expect(result.customCameraUrl).toBe('http://192.168.1.10:8080/?action=stream');
-    expect(result.customLedsEnabled).toBe(true);
     expect(result.forceLegacyMode).toBe(true);
     expect(result.webUIEnabled).toBe(false);
     expect(result.showCameraFps).toBe(true);

@@ -49,7 +49,6 @@ export interface PrinterDetails {
   // These are mutable so they can be updated via settings UI
   customCameraEnabled?: boolean;
   customCameraUrl?: string; // Supports http://, https://, and rtsp:// URLs
-  customLedsEnabled?: boolean;
   forceLegacyMode?: boolean;
   // WebUI settings (per-printer overrides)
   webUIEnabled?: boolean;

@@ -16,7 +16,7 @@
  *
  * Settings Categories:
  * - Global Settings: WebUI, Discord, alerts, Spoolman, debug mode
- * - Per-Printer Settings: Custom RTSP/HTTP camera, custom LEDs, force legacy mode
+ * - Per-Printer Settings: Custom RTSP/HTTP camera, force legacy mode
  *
  * UI State Management:
  * - Dynamic enable/disable of dependent fields
@@ -79,12 +79,7 @@ const resolveSSHSettingsAPI = (): ISSHSettingsAPI | undefined => {
   return window.api?.dialog?.sshSettings as ISSHSettingsAPI | undefined;
 };
 
-type PerPrinterSettingsConfigKey =
-  | 'CustomCamera'
-  | 'CustomCameraUrl'
-  | 'CustomLeds'
-  | 'ForceLegacyMode'
-  | 'ShowCameraFPS';
+type PerPrinterSettingsConfigKey = 'CustomCamera' | 'CustomCameraUrl' | 'ForceLegacyMode' | 'ShowCameraFPS';
 type SettingsConfigKey = keyof AppConfig | 'ForceLegacyMode';
 
 /**
@@ -109,7 +104,6 @@ const INPUT_TO_CONFIG_MAP: Record<string, SettingsConfigKey> = {
   'discord-include-camera-snapshots': 'DiscordIncludeCameraSnapshots',
   'custom-camera': 'CustomCamera',
   'custom-camera-url': 'CustomCameraUrl',
-  'custom-leds': 'CustomLeds',
   'force-legacy-api': 'ForceLegacyMode',
   'discord-update-interval': 'DiscordUpdateIntervalMinutes',
   'rounded-ui': 'RoundedUI',
@@ -541,11 +535,7 @@ class SettingsRenderer {
   }
 
   private updateInputStates(): void {
-    this.dependencySection?.updateStates(
-      this.perPrinterControlsEnabled,
-      this.autoDownloadSupported,
-      this.isPackaged
-    );
+    this.dependencySection?.updateStates(this.perPrinterControlsEnabled, this.autoDownloadSupported, this.isPackaged);
   }
 
   private updateSaveButtonState(): void {
@@ -644,7 +634,7 @@ class SettingsRenderer {
    * Check if a config key is a per-printer setting
    */
   private isPerPrinterSetting(configKey: SettingsConfigKey): configKey is PerPrinterSettingsConfigKey {
-    return ['CustomCamera', 'CustomCameraUrl', 'CustomLeds', 'ForceLegacyMode', 'ShowCameraFPS'].includes(configKey);
+    return ['CustomCamera', 'CustomCameraUrl', 'ForceLegacyMode', 'ShowCameraFPS'].includes(configKey);
   }
 
   /**
@@ -654,7 +644,6 @@ class SettingsRenderer {
     const map: Record<string, string> = {
       CustomCamera: 'customCameraEnabled',
       CustomCameraUrl: 'customCameraUrl',
-      CustomLeds: 'customLedsEnabled',
       ForceLegacyMode: 'forceLegacyMode',
       ShowCameraFPS: 'showCameraFps',
     };
