@@ -9,7 +9,7 @@ facts live in the files listed below. Add a row whenever a file is added.
 | --- | --- | --- |
 | System overview | [architecture/overview.md](architecture/overview.md) | processes, bootstrap, principles, layer map |
 | Managers & services | [architecture/managers-services.md](architecture/managers-services.md) | managers, coordinators, polling flow, eta gate |
-| Printer backends & model detection | [architecture/printer-backends.md](architecture/printer-backends.md) | backends, hierarchy, pid, discovery, tcp fallback, gating |
+| Printer backends & model detection | [architecture/printer-backends.md](architecture/printer-backends.md) | ff-api backends, adapter, capabilities, pid, discovery, tcp fallback, connect abort, gating |
 
 ## Multi-context
 

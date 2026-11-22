@@ -32,7 +32,13 @@ index. The high-traffic pages:
 
 ## Related repos
 
-`@ghosttypes/ff-api` (npm) is the 5M-platform API library this app builds on;
+`@ghosttypes/ff-api` is the 5M-platform API library this app builds on. It owns all
+printer behavior: the per-family backends, `connectPrinter()`, the model registry
+(capabilities, palettes) and the `PrinterSnapshot` status model. The app keeps only
+`PrinterBackendAdapter` (app policy) and `snapshot-display.ts`
+([docs/architecture/printer-backends.md](docs/architecture/printer-backends.md)).
+On `alpha` it is linked from `../ff-5mp-api-ts` (`link:` in `package.json`); set it back
+to a published version before any release. ff-api
 behavior fixes there propagate to the other `ff-5mp-api-*` ports, the frontends,
 flashforge-api-docs, and flashforge-emulator-v2. FlashForgeWebUI shares the WebUI
 client — mirror user-facing WebUI changes into it. FlashForge-EasySSH provisions

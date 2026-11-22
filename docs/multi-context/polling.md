@@ -29,5 +29,7 @@ Rules that have bitten before:
   Shape changes between producer and component break every widget at once.
 - Wall-clock ETA conversion gates on `isPrintAdvancing` (Printing only — not Paused,
   not Heating). See [../architecture/managers-services.md](../architecture/managers-services.md).
-- Status mapping comes from the `@ghosttypes/ff-api` library (`FFMachineStatus`);
-  Creator 5 Pro `"pause"` mapping exists since ff-api 2.0.0.
+- Each poll is one ff-api status read (`PrinterSnapshot`, from
+  `PrinterBackendAdapter.getStatus()`). `src/main/services/snapshot-display.ts` maps it to
+  the polling `PrinterStatus` / `MaterialStationStatus` shapes. Do not add status
+  mapping logic to the app; it belongs in ff-api.

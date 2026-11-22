@@ -14,8 +14,11 @@ Volatile snapshot — update at every release or branch milestone. Last updated:
 - **Previous stable: 1.0.5** (2026-10-17; re-released 2026-10-21 with ad-hoc-signed
   macOS builds).
 - **`alpha`: 1.0.7-alpha.1** (version bumped, unreleased).
-- **Pending dependency bumps:** `@ghosttypes/ff-api` 2.1.0 and
-  `@parallel-7/slicer-meta` 1.5.3 (releases ship 2.0.3 / 1.5.0).
+- **ff-api is linked locally on `alpha`.** `package.json` points `@ghosttypes/ff-api`
+  at `link:../ff-5mp-api-ts` (the unreleased per-family backend rewrite, local commits
+  only). Before any release, ff-api must be published and the dependency set back to a
+  registry version. The app needs a live GUI test with real printers before that release.
+- **Pending dependency bump:** `@parallel-7/slicer-meta` 1.5.3 (releases ship 1.5.0).
 - **Held for 1.0.7-alpha:** GitLab MR !1 (camera fullscreen toggle, by llevity).
 - **To fix in 1.0.7:** the About dialog "User Guide & Docs" button opens the repo `docs/` folder (developer docs). Point it to the wiki: `https://gitlab.com/parallel-7/FlashForgeUI-Electron/-/wikis/home` (`ABOUT_DIALOG_LINKS` in `src/main/ipc/handlers/dialog-handlers.ts`). Found in 1.0.6 testing.
 

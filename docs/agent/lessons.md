@@ -54,19 +54,20 @@ Hard-won rules. Violating any of these has shipped a bug. Grouped by area.
 
 ## Backends & model detection
 
-14. Discovery is PID-first: modern printers are typed from the UDP packet
-    (`NEW_API_PRODUCT_IDS`), TCP `M115` probing is the PID-less fallback.
+14. Printer logic lives in ff-api (per-family backends, `connectPrinter()`, model
+    registry, `PrinterSnapshot`). The app keeps only `PrinterBackendAdapter` (app policy)
+    and `snapshot-display.ts`. Never re-add a PID table, a model switch or a status
+    transformer. Discovery is PID-first; TCP `M115` probing is the model-less fallback.
     ([../architecture/printer-backends.md](../architecture/printer-backends.md))
-15. Once paired, trust the library: `client.isPro` / `client.isAD5X` / `info.Pid`.
-    Never re-derive capabilities from `info.Name` (user-mutable), never mutate
-    `client.isAD5X` after the fact.
+15. Once paired, trust the library: `backend.model` and `backend.capabilities`. Never
+    re-derive capabilities from the printer name (user-mutable) or from `/product`.
 16. Legacy mode is per-printer; never read a global `ForceLegacyAPI`.
 17. If printers connect but tabs/discovery rows look wrong, inspect `src/main/index.ts`,
     `PrinterDiscoveryService.ts`, and renderer tab updates together — one-layer
     patches reintroduce the discovery bug.
-18. `@ghosttypes/ff-api` is pinned `^2.0.0` (2.0.0's only break, `CompletionTime:
-    Date | null`, is irrelevant here; 2.0.0 brings the C5 Pro `"pause"` mapping).
-    Installs from public npm — no `.npmrc`/token needed.
+18. On `alpha`, `@ghosttypes/ff-api` is `link:../ff-5mp-api-ts` (the unreleased
+    per-family rewrite). Set it back to a published version before any release. A
+    published ff-api installs from public npm — no `.npmrc`/token needed.
 
 ## WebUI
 

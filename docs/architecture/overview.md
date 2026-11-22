@@ -37,7 +37,7 @@ the desktop app and the WebUI server (`src/main/webui/`) that also runs headless
 | --- | --- | --- |
 | Managers | `src/main/managers/` | PrinterContextManager, PrinterBackendManager, ConnectionFlowManager, PrinterDetailsManager, HeadlessManager, LoadingManager, CalibrationManager, WindowManager |
 | Coordinators | `src/main/services/MultiContext*` | polling, print-state, temperature, Spoolman, notifications |
-| Backends | `src/main/printer-backends/` | see [printer-backends.md](printer-backends.md) |
+| Backends | `@ghosttypes/ff-api` + `src/main/managers/PrinterBackendAdapter.ts` | see [printer-backends.md](printer-backends.md) |
 | Services | `src/main/services/` | go2rtc, Spoolman, SSH settings, file manager, notifications, discord |
 | IPC | `src/main/ipc/` | handlers + camera handler; see [../ipc/handlers.md](../ipc/handlers.md) |
 | WebUI | `src/main/webui/` | see [webui/headless.md](../webui/headless.md), [webui/server-routes.md](../webui/server-routes.md) |
