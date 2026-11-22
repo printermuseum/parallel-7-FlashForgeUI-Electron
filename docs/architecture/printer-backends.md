@@ -37,11 +37,8 @@ rejects with `ConnectAbortedError`).
   shutdown). A cancel rejects with `ConnectionCancelledError`; callers return
   `{ cancelled: true }` and show no error. Never race `connectPrinter` against a timer.
   The force-legacy setting is ignored for HTTP-only printers (they have no TCP server).
-  Known ff-api limit (2026-11-22): on a TCP login that gets no reply (legacy printers,
-  force-legacy, the `M115` probe), an abort rejects only when the login gives up (about
-  10 s for the A3/A4 clients, about 50 s for the generic client), and the TCP client opens
-  the socket again during that time. Fix belongs in ff-api (`FlashForgeTcpClient` has no
-  disposed state; `guardedInit` waits for the login).
+  An abort rejects at once and closes the TCP socket for good, also when the printer does
+  not answer the login (`scripts/emulator-backend-smoke.ts` checks this).
 - **`PrinterBackendAdapter`** (`src/main/managers/`) — one per context; `adapter.api`
   is the ff-api backend. It holds app policy only:
   - The `PrinterFeatureSet`: the ff-api `PrinterCapabilities` as they are

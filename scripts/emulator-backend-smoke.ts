@@ -258,6 +258,7 @@ async function silentServer(): Promise<{ port: number; closed: Promise<void>; cl
     resolveClosed = resolve;
   });
   const server = net.createServer((socket) => {
+    socket.resume(); // read and drop the commands, or the close of the client is never seen
     socket.on('close', () => resolveClosed());
     socket.on('error', () => undefined);
   });
@@ -267,12 +268,11 @@ async function silentServer(): Promise<{ port: number; closed: Promise<void>; cl
 }
 
 /**
- * The connect abort checks fail with ff-api as of 2026-11-22: an abort during a TCP login
- * that gets no reply rejects only when the login gives up, and the TCP client opens the socket
- * again meanwhile (see docs/architecture/printer-backends.md). They pass once ff-api is fixed.
+ * A cancel or time limit during a TCP login that gets no reply must reject at once and close the
+ * socket for good (ff-api releases the printer at once since 2026-11-22).
  */
 async function abortChecks(): Promise<void> {
-  console.log('\n== connect abort (known ff-api limit: see docs/architecture/printer-backends.md)');
+  console.log('\n== connect abort');
   current = { label: 'connect abort', pass: 0, fail: 0 };
   const service = getConnectionEstablishmentService();
 
