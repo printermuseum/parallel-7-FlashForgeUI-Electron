@@ -19,8 +19,8 @@ Volatile snapshot — update at every release or branch milestone. Last updated:
   only). Before any release, ff-api must be published and the dependency set back to a
   registry version. The app needs a live GUI test with real printers before that release.
 - **Pending dependency bump:** `@parallel-7/slicer-meta` 1.5.3 (releases ship 1.5.0).
-- **Held for 1.0.7-alpha:** GitLab MR !1 (camera fullscreen toggle, by llevity).
-- **To fix in 1.0.7:** the About dialog "User Guide & Docs" button opens the repo `docs/` folder (developer docs). Point it to the wiki: `https://gitlab.com/parallel-7/FlashForgeUI-Electron/-/wikis/home` (`ABOUT_DIALOG_LINKS` in `src/main/ipc/handlers/dialog-handlers.ts`). Found in 1.0.6 testing.
+- **GitLab MR !1** (camera fullscreen toggle, by llevity) is cherry-picked onto local `alpha` (author kept). The hashes differ from the MR, so close the MR by hand after the push, with a thank-you.
+- **Fixed for 1.0.7:** the About dialog docs button now opens the wiki (`ABOUT_DIALOG_LINKS` in `src/main/ipc/handlers/dialog-handlers.ts`).
 
 ## Planned for the 1.0.7 cycle
 
