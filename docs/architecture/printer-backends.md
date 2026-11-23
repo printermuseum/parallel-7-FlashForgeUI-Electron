@@ -80,7 +80,7 @@ rejects with `ConnectAbortedError`).
 - Creator 5 series: no resident-file material mappings → Start Recent AND Start Local
   disabled; `#btn-home-axes` disabled (no G-code passthrough).
 - AD5X: no local file list → Start Local disabled only.
-- Pinned in `tests/e2e/electron/specs/creator5-gating.spec.ts` (renderer
+- Pinned by the gating steps in `tests/e2e/electron/specs/printer-session.spec.ts` (renderer
   `controls-grid.ts` + WebUI `panels.ts`/`dialogs.ts`); change them together.
 
 ## Verification

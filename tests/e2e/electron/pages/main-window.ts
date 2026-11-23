@@ -46,6 +46,30 @@ export class MainWindow {
     await button.click();
   }
 
+  /**
+   * Disconnects every printer through its tab's close button and waits for the
+   * empty-state placeholder.
+   *
+   * This is the user's own disconnect path (the button only shows on hover), and it
+   * leaves the window ready for a fresh connect flow without a relaunch.
+   */
+  async disconnectAllPrinters(timeoutMs = 30_000): Promise<void> {
+    const tabs = this.page.locator('#printer-tabs-container .printer-tab');
+    let remaining = await tabs.count();
+    while (remaining > 0) {
+      const tab = tabs.first();
+      await tab.hover();
+      await tab.locator('.tab-close-button').click();
+      await expect
+        .poll(async () => await tabs.count(), { timeout: timeoutMs, message: 'printer tab should close' })
+        .toBeLessThan(remaining);
+      remaining = await tabs.count();
+    }
+
+    await expect(this.page.locator('#printer-tabs-container .printer-tab')).toHaveCount(0, { timeout: timeoutMs });
+    await expect(this.page.locator('#placeholder-connect-btn')).toBeVisible({ timeout: timeoutMs });
+  }
+
   /** Number of printer tabs currently in the connected state. */
   async getConnectedTabCount(): Promise<number> {
     return await this.page.locator('#printer-tabs-container .printer-tab.status-connected').count();

@@ -77,7 +77,7 @@ Hard-won rules. Violating any of these has shipped a bug. Grouped by area.
     suite exists to catch stale asset mixes.
 21. Start Recent / Start Local gating is capability-based (Creator 5: both off;
     AD5X: Start Local off). Desktop `controls-grid.ts`, WebUI `panels.ts` +
-    `dialogs.ts`, pinned by `creator5-gating.spec.ts` — change together and mirror
+    `dialogs.ts`, pinned by the gating steps in `printer-session.spec.ts` — change together and mirror
     into FlashForgeWebUI.
 
 ## Releases

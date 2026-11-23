@@ -1,5 +1,5 @@
 /**
- * @fileoverview Locates the print files the upload specs feed to FlashForgeUI.
+ * @fileoverview Locates the print files the upload steps feed to FlashForgeUI.
  *
  * Files live in-repo under tests/fixtures/print-files so a run never depends on a
  * sibling checkout. They are real slicer output, not synthetic stubs, because the

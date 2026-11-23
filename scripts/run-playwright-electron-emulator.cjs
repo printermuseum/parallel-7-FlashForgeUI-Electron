@@ -9,7 +9,7 @@
  * FF_EMULATOR_ROOT at it if it does not sit beside this checkout.
  *
  * Extra arguments are forwarded to Playwright, e.g.
- *   pnpm test:e2e:electron:emulator specs/led.spec.ts
+ *   pnpm test:e2e:electron:emulator --grep "AD5X"
  */
 
 const { existsSync } = require('node:fs');

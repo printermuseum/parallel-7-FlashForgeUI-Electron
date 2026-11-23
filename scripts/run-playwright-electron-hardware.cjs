@@ -14,7 +14,7 @@
  * a safety check that cancels and clears the platform if a print ever starts.
  *
  * Extra arguments are forwarded to Playwright, e.g.
- *   pnpm test:e2e:electron:hardware specs/upload.spec.ts
+ *   pnpm test:e2e:electron:hardware --grep "AD5X"
  */
 
 const { spawnSync } = require('node:child_process');
