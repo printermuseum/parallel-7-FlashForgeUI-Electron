@@ -95,9 +95,9 @@ const ABOUT_DIALOG_LINKS: readonly AboutDialogLink[] = [
   },
   {
     id: 'docs',
-    label: 'User Guide & Docs',
-    description: 'Read setup instructions and feature documentation',
-    url: 'https://gitlab.com/parallel-7/FlashForgeUI-Electron/-/tree/main/docs',
+    label: 'User Guide & Wiki',
+    description: 'Read setup instructions and feature guides',
+    url: 'https://gitlab.com/parallel-7/FlashForgeUI-Electron/-/wikis/home',
     icon: 'book-open',
   },
 ] as const;

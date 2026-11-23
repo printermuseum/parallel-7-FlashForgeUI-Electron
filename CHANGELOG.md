@@ -22,6 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **The About dialog opens the user guide.** The "User Guide & Docs" button opened the developer documentation in the repository. It is now "User Guide & Wiki" and opens the wiki.
 - **Connection time limit.** A connection attempt stops after 45 seconds. When an attempt stops, or when you close the app during an attempt, the app closes all connections of that attempt. Thus, the printer does not stay locked to the app. A cancelled attempt does not show an error.
 
 ## [1.0.6] - 2026-11-21
