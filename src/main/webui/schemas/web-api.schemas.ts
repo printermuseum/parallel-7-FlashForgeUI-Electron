@@ -98,7 +98,12 @@ export const TemperatureSetRequestSchema = z.object({
  */
 const MaterialMappingSchema = z.object({
   toolId: z.number().int('toolId must be an integer').min(0, 'toolId must be non-negative'),
-  slotId: z.number().int('slotId must be an integer').min(1, 'slotId must be at least 1'),
+  // Material station slots are 1-4. Several tools may use the same slot.
+  slotId: z
+    .number()
+    .int('slotId must be an integer')
+    .min(1, 'slotId must be at least 1')
+    .max(4, 'slotId must be at most 4'),
   materialName: z.string().min(1, 'materialName is required'),
   toolMaterialColor: z.string().min(1, 'toolMaterialColor is required'),
   slotMaterialColor: z.string().min(1, 'slotMaterialColor is required'),

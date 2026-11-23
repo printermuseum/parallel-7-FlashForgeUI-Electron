@@ -37,7 +37,12 @@ import {
 } from '../../schemas/web-api.schemas.js';
 import type { AuthenticatedRequest } from '../auth-middleware.js';
 import { discardStagedUpload, getStagedUpload, isAllowedJobFileName, stageUpload } from '../upload-staging.js';
-import { type RouteDependencies, resolveContext, sendErrorResponse } from './route-helpers.js';
+import {
+  findDuplicateToolMappingError,
+  type RouteDependencies,
+  resolveContext,
+  sendErrorResponse,
+} from './route-helpers.js';
 
 /**
  * Largest job file accepted in one request. Sliced 3MFs with dense thumbnails and
@@ -169,7 +174,8 @@ async function handleStartRequest(
       );
     }
 
-    const mappingError = materialMappings ? findDuplicateMappingError(materialMappings) : null;
+    // Several tools may share one slot; each tool still needs exactly one mapping.
+    const mappingError = materialMappings ? findDuplicateToolMappingError(materialMappings) : null;
     if (mappingError) {
       return sendErrorResponse<JobUploadStartResponse>(res, 400, mappingError);
     }
@@ -242,25 +248,6 @@ async function handleStartRequest(
     const appError = toAppError(error);
     return sendErrorResponse<JobUploadStartResponse>(res, 500, appError.message);
   }
-}
-
-/** Reject mappings that reuse a tool or a slot, matching the /jobs/start guard. */
-function findDuplicateMappingError(mappings: readonly { toolId: number; slotId: number }[]): string | null {
-  const toolIds = new Set<number>();
-  const slotIds = new Set<number>();
-
-  for (const mapping of mappings) {
-    if (toolIds.has(mapping.toolId)) {
-      return `Duplicate toolId in materialMappings: ${mapping.toolId}`;
-    }
-    if (slotIds.has(mapping.slotId)) {
-      return `Duplicate slotId in materialMappings: ${mapping.slotId}`;
-    }
-    toolIds.add(mapping.toolId);
-    slotIds.add(mapping.slotId);
-  }
-
-  return null;
 }
 
 /**

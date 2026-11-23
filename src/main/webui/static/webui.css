@@ -1220,7 +1220,8 @@ body {
   opacity: 0.6;
 }
 
-.material-slot-item.assigned {
+/* In use by one or more tools. Still selectable: several tools can share a slot. */
+.material-slot-item.in-use {
   border-color: var(--primary-alpha-60);
   background-color: var(--primary-alpha-10);
 }

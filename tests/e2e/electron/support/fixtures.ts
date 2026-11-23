@@ -46,6 +46,17 @@ export const PRINT_FIXTURES = {
     description: 'AD5X 3MF with two filaments, PLA + SILK (orca-flashforge 1.4.2)',
     toolCount: 2,
   },
+  /**
+   * Two filaments of the same material (PLA + PLA), made from the AD5X single-tool
+   * file by make-two-tool-fixture.py. Both tools can print from one PLA slot, which
+   * drives the shared-slot material matching path.
+   */
+  ad5xTwoPlaTools: {
+    fileName: 'creator5-two-tool.3mf',
+    remoteName: 'creator5-two-tool.3mf',
+    description: 'AD5X 3MF with two PLA filaments (derived from ad5x-single-tool.3mf)',
+    toolCount: 2,
+  },
   /** Plain single-colour gcode for 5M-series printers. */
   adventurer5mSingleColor: {
     fileName: 'adventurer5m-single-color.gcode',

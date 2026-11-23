@@ -72,6 +72,13 @@ export interface MaterialMatchingDialogData {
   readonly toolDatas: readonly unknown[];
   readonly leveling: boolean;
   readonly context?: 'job-start' | 'file-upload'; // Context to determine button text
+  /** True when the dialog asks for a Spoolman spool per tool. */
+  readonly trackSpools?: boolean;
+  /**
+   * True on a printer with one nozzle fed by the material station (AD5X): a slot
+   * shared by several tools gets a full filament change at each change between them.
+   */
+  readonly sharedSlotFilamentChange?: boolean;
 }
 
 // Single color confirmation dialog data interface

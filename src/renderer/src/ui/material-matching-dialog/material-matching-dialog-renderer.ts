@@ -3,8 +3,10 @@
  *
  * Implements dual-panel selection UI for mapping print job material requirements to physical
  * material station slots. Validates material type compatibility, warns on color differences,
- * and prevents invalid mappings (empty slots, type mismatches, duplicate assignments). Provides
- * visual feedback through color swatches, selection states, and real-time mapping display.
+ * and prevents invalid mappings (empty slots, type mismatches). One slot can feed several tools
+ * (for example black, white, black, white from two loaded spools); each tool has exactly one
+ * mapping. Provides visual feedback through color swatches, selection states, and real-time
+ * mapping display.
  * Confirms mappings only - the caller decides whether the job is sent or started.
  *
  * Key features:
@@ -12,7 +14,8 @@
  * - Material type compatibility validation with error messages
  * - Color difference warnings (allowed but highlighted)
  * - Real-time mapping visualization with removal capability
- * - Disabled states for empty and already-assigned slots
+ * - Disabled state for empty slots; slots in use list the tools that print from them
+ * - AD5X only: a notice (never blocking) for a slot shared by several tools
  * - Complete mapping requirement before confirmation
  * - Context-aware UI (job-start vs file-upload workflows)
  */
@@ -23,6 +26,7 @@
 import type { ThemeColors } from '@shared/types/config.js';
 import { initializeLucideIconsFromGlobal } from '../shared/lucide.js';
 import { applyDialogTheme } from '../shared/theme-utils.js';
+import { describeSlotMaterial, sharedSlotNotices, sharedSlotSpoolChoice, toolsUsingSlot } from './slot-usage.js';
 
 // Type definitions (inlined to avoid require errors)
 interface MaterialStationStatus {
@@ -106,6 +110,8 @@ interface MaterialMatchingInitData {
   readonly context?: 'job-start' | 'file-upload'; // Which flow opened the dialog
   /** True when the caller starts the job now, so a spool per tool is asked. */
   readonly trackSpools?: boolean;
+  /** True on an AD5X: a slot shared by several tools gets a full filament change at each change between them. */
+  readonly sharedSlotFilamentChange?: boolean;
 }
 
 let cachedMaterialMatchingAPI: MaterialMatchingDialogAPI | null = null;
@@ -404,10 +410,11 @@ function createSlotItem(slot: MaterialSlotInfo): HTMLElement {
     item.classList.add('disabled');
   }
 
-  // Check if already assigned
-  const isAssigned = Array.from(currentMappings.values()).some((m) => m.slotId === slot.slotId);
-  if (isAssigned) {
-    item.classList.add('assigned');
+  // A slot can feed several tools, so a slot in use stays selectable and lists its tools.
+  const toolIds = toolsUsingSlot(currentMappings.values(), slot.slotId);
+  if (toolIds.length > 0) {
+    item.classList.add('in-use');
+    item.dataset.toolIds = toolIds.join(',');
   }
 
   const swatch = document.createElement('div');
@@ -432,7 +439,7 @@ function createSlotItem(slot: MaterialSlotInfo): HTMLElement {
     material.textContent = 'Empty';
   } else {
     material.className = 'slot-material';
-    material.textContent = slot.materialType || 'Unknown';
+    material.textContent = describeSlotMaterial(slot.materialType, toolIds);
   }
 
   info.appendChild(label);
@@ -442,7 +449,7 @@ function createSlotItem(slot: MaterialSlotInfo): HTMLElement {
   item.appendChild(info);
 
   // Click handler
-  if (!slot.isEmpty && !isAssigned) {
+  if (!slot.isEmpty) {
     item.addEventListener('click', () => handleSlotSelection(slot.slotId));
   }
 
@@ -527,7 +534,17 @@ function createMapping(): void {
   }
 
   // Add mapping - the colour warnings are rebuilt from the whole set below
+  const previousSlotId = currentMappings.get(tool.toolId)?.slotId;
   currentMappings.set(tool.toolId, mapping);
+
+  // Tools on the same slot print from the same spool: take over the spool
+  // choice of a tool that already uses this slot.
+  if (trackingSpools !== null && previousSlotId !== mapping.slotId) {
+    const sharedChoice = sharedSlotSpoolChoice(currentMappings.values(), spoolChoices, tool.toolId, mapping.slotId);
+    if (sharedChoice !== undefined) {
+      spoolChoices.set(tool.toolId, sharedChoice);
+    }
+  }
 
   // Reset selections
   selectedTool = null;
@@ -546,6 +563,7 @@ function updateAllDisplays(): void {
   updateMappingsDisplay();
   updateConfirmButton();
   refreshColorWarnings();
+  refreshSharedSlotNotice();
 }
 
 /**
@@ -698,6 +716,28 @@ function refreshColorWarnings(): void {
   });
 
   warningMessageElement.style.display = 'block';
+}
+
+/**
+ * AD5X only: one line per slot that feeds more than one tool. The printer does a
+ * full filament change on that slot each time the print changes between those
+ * tools. This is information only; it never disables Confirm. A tool changer
+ * (Creator 5 series) gets no notice.
+ */
+function refreshSharedSlotNotice(): void {
+  const notice = document.getElementById('shared-slot-notice');
+  const list = document.getElementById('shared-slot-notice-list');
+  if (!notice || !list) return;
+
+  list.textContent = '';
+  const notices = initData?.sharedSlotFilamentChange ? sharedSlotNotices(currentMappings.values()) : [];
+  for (const text of notices) {
+    const item = document.createElement('div');
+    item.className = 'warning-card-item';
+    item.textContent = text;
+    list.appendChild(item);
+  }
+  notice.style.display = notices.length > 0 ? 'block' : 'none';
 }
 
 /**

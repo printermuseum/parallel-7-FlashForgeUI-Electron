@@ -105,6 +105,22 @@ const ABOUT_DIALOG_LINKS: readonly AboutDialogLink[] = [
 const ABOUT_DIALOG_LINK_SET = new Set(ABOUT_DIALOG_LINKS.map((link) => link.url));
 
 /**
+ * True when the active printer has one nozzle fed by a material station (the AD5X).
+ * Such a printer does a full filament change on a slot each time the print changes
+ * between two tools that share that slot. A tool changer (Creator 5 series) does not.
+ */
+function hasSingleNozzleStation(): boolean {
+  try {
+    const contextId = getPrinterContextManager().getActiveContextId();
+    const capabilities = contextId ? getPrinterBackendManager().getFeatures(contextId)?.capabilities : null;
+    return capabilities?.materialStation.available === true && capabilities.toolCount <= 1;
+  } catch (error) {
+    console.warn('[material-matching] Could not read the printer capabilities:', error);
+    return false;
+  }
+}
+
+/**
  * Register all dialog-related IPC handlers
  */
 export function registerDialogHandlers(configManager: ConfigManager, windowManager: WindowManager): void {
@@ -601,7 +617,10 @@ export function registerDialogHandlers(configManager: ConfigManager, windowManag
       }
     ) => {
       console.log('Material matching dialog handler called');
-      const result = await createMaterialMatchingDialog(data);
+      const result = await createMaterialMatchingDialog({
+        ...data,
+        sharedSlotFilamentChange: hasSingleNozzleStation(),
+      });
       return result; // Returns material mappings or null if cancelled
     }
   );

@@ -13,7 +13,7 @@
  *   3. capability gating: raw G-code (Home Axes) on HTTP-only models   @creator5
  *   4. LED on -> off -> on, read back from the printer's /detail
  *   5. upload with Start Now unchecked, verified out of band
- *   6. material matching dialog rules
+ *   6. material matching dialog rules, then two tools on one slot (emulated AD5X)
  *   7. SFTP round-trip (only registered for SFTP-capable targets)
  *   8. disconnect, then reconnect through network discovery in the same window
  *   9. manual connect form - the one step that needs a second launch (see below)
@@ -61,7 +61,11 @@ const isCreator5Series = (target: PrinterTarget): boolean =>
  * every run. Best-effort: a cleanup failure must not mask a test result.
  */
 const removeUploadFixtures = async (target: PrinterTarget | undefined): Promise<void> => {
-  for (const fixture of [PRINT_FIXTURES.ad5xSingleTool, PRINT_FIXTURES.adventurer5mSingleColor]) {
+  for (const fixture of [
+    PRINT_FIXTURES.ad5xSingleTool,
+    PRINT_FIXTURES.ad5xTwoPlaTools,
+    PRINT_FIXTURES.adventurer5mSingleColor,
+  ]) {
     await target?.removeUploadedFile(fixture.remoteName).catch(() => {
       // File was never uploaded, or the printer has no SFTP - nothing to clean.
     });
@@ -274,6 +278,71 @@ test.describe(`printer session (${getTrack()} track)`, () => {
         await expectWindowWithSelectorToClose(electronApp, '#btn-browse');
 
         session().assertNoRendererErrors();
+      });
+
+      // A file can need the same filament for several tools (black, white, black, white
+      // from one black and one white spool), so one slot must be mappable to several
+      // tools. AD5X on the emulator only: the AD5X takes the mappings with the upload, so
+      // the emulator's file list shows the slot each tool was mapped to, and the emulator
+      // has a known PLA spool in slot 1 for the two PLA tools of the fixture.
+      test('maps two tools to the same material station slot', async () => {
+        test.skip(
+          getTrack() !== 'emulator' || target.manualConnectType !== 'ad5x',
+          'needs the emulated AD5X: mappings sent with the upload and a PLA spool in slot 1'
+        );
+        const fixture = PRINT_FIXTURES.ad5xTwoPlaTools;
+        const sharedSlot = 1;
+        const { electronApp } = session();
+
+        try {
+          await mainWindow.waitForControlsReady();
+
+          await stubFileDialog(electronApp, resolveFixture(fixture));
+          await mainWindow.openJobUploader();
+
+          const uploader = await JobUploaderDialog.waitFor(electronApp);
+          await uploader.browseForFile();
+
+          const materialDialog = await MaterialMatchingDialog.waitFor(electronApp);
+          await expect
+            .poll(async () => await materialDialog.getRequirementCount(), { timeout: 10_000 })
+            .toBe(fixture.toolCount);
+
+          await materialDialog.assignToolToSlot(0, sharedSlot);
+          // The slot stays selectable after the first mapping and is used again.
+          await materialDialog.assignToolToSlot(1, sharedSlot);
+          expect(await materialDialog.getSlotMaterialText(sharedSlot)).toBe('PLA · Tool 1, Tool 2');
+          // The AD5X has one nozzle, so a shared slot means a full filament change at each
+          // change between the tools. The dialog says so but still allows the mapping.
+          expect(await materialDialog.getSharedSlotNotice()).toContain(`Tools 1 and 2 use slot ${sharedSlot}.`);
+          await materialDialog.confirm();
+
+          await uploader.ensureStartNowUnchecked();
+          await uploader.confirm();
+          await uploader.waitForUploadToComplete(electronApp);
+
+          expect(
+            await target.waitForUploadedFile(fixture.remoteName),
+            `${fixture.remoteName} should be present on the printer after upload`
+          ).toBe(true);
+
+          // The printer received both mappings, each tool on the shared slot.
+          const entry = (await target.client.getGcodeList()).find(
+            (file) => file.gcodeFileName === fixture.remoteName
+          );
+          const toolSlots = (entry?.gcodeToolDatas ?? [])
+            .map((tool) => [tool.toolId, tool.slotId])
+            .sort((a, b) => a[0] - b[0]);
+          expect(toolSlots, 'both tools should be mapped to the shared slot').toEqual([
+            [0, sharedSlot],
+            [1, sharedSlot],
+          ]);
+
+          await expectNotPrinting(target);
+          session().assertNoRendererErrors();
+        } finally {
+          await removeUploadFixtures(target);
+        }
       });
 
       // Hardware only: the emulator runs no SSH server. Registered only for targets that

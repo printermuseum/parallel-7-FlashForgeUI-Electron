@@ -27,6 +27,8 @@ export interface GcodeListEntry {
   gcodeFileName: string;
   gcodeToolCnt?: number;
   useMatlStation?: boolean;
+  /** Per-tool data; on a material-station printer it holds the slot each tool was mapped to. */
+  gcodeToolDatas?: Array<{ toolId: number; slotId: number; materialName?: string }>;
 }
 
 /** Machine statuses that mean material is actively being laid down or prepared. */

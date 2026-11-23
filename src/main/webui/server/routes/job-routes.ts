@@ -10,7 +10,12 @@ import { getThumbnailCacheService } from '../../../services/ThumbnailCacheServic
 import { toAppError } from '../../../utils/error.utils.js';
 import { createValidationError, JobStartRequestSchema } from '../../schemas/web-api.schemas.js';
 import type { AuthenticatedRequest } from '../auth-middleware.js';
-import { type RouteDependencies, resolveContext, sendErrorResponse } from './route-helpers.js';
+import {
+  findDuplicateToolMappingError,
+  type RouteDependencies,
+  resolveContext,
+  sendErrorResponse,
+} from './route-helpers.js';
 
 type JobSource = 'local' | 'recent';
 
@@ -50,29 +55,10 @@ export function registerJobRoutes(router: Router, deps: RouteDependencies): void
       }
 
       const materialMappings = validation.data.materialMappings;
-      if (materialMappings) {
-        const toolIdSet = new Set<number>();
-        const slotIdSet = new Set<number>();
-
-        for (const mapping of materialMappings) {
-          if (toolIdSet.has(mapping.toolId)) {
-            return sendErrorResponse<StandardAPIResponse>(
-              res,
-              400,
-              `Duplicate toolId in materialMappings: ${mapping.toolId}`
-            );
-          }
-          if (slotIdSet.has(mapping.slotId)) {
-            return sendErrorResponse<StandardAPIResponse>(
-              res,
-              400,
-              `Duplicate slotId in materialMappings: ${mapping.slotId}`
-            );
-          }
-
-          toolIdSet.add(mapping.toolId);
-          slotIdSet.add(mapping.slotId);
-        }
+      // Several tools may share one slot; each tool still needs exactly one mapping.
+      const mappingError = materialMappings ? findDuplicateToolMappingError(materialMappings) : null;
+      if (mappingError) {
+        return sendErrorResponse<StandardAPIResponse>(res, 400, mappingError);
       }
 
       // Spoolman per-job tracking for a file already on the printer: read the

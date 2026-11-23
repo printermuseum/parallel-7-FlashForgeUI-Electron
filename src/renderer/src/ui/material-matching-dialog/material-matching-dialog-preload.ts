@@ -31,6 +31,8 @@ interface MaterialMatchingInitData {
   readonly leveling: boolean;
   /** True when the dialog asks for a Spoolman spool per tool. */
   readonly trackSpools?: boolean;
+  /** True on an AD5X: a slot shared by several tools gets a full filament change at each change between them. */
+  readonly sharedSlotFilamentChange?: boolean;
 }
 
 /** Spool offered in the dialog for per-job Spoolman tracking. */

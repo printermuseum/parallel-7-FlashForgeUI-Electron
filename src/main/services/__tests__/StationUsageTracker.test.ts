@@ -146,6 +146,43 @@ describe('job name matching', () => {
 });
 
 describe('StationUsageTracker', () => {
+  it('charges a shared spool once per tool, so it receives the sum of those tools', async () => {
+    // Black, white, black, white: tools 0 and 2 print from slot 1 (spool 11),
+    // tools 1 and 3 from slot 2 (spool 22).
+    const h = makeHarness({
+      job: trackedJob({
+        tools: [
+          { toolId: 0, slotId: 1, spoolId: 11, usedG: 10, usedM: 3 },
+          { toolId: 1, slotId: 2, spoolId: 22, usedG: 4, usedM: 1 },
+          { toolId: 2, slotId: 1, spoolId: 11, usedG: 6, usedM: 2 },
+          { toolId: 3, slotId: 2, spoolId: 22, usedG: 2, usedM: 1 },
+        ],
+      }),
+    });
+    h.polling.emit('status-updated', status('Printing', { fileName: FILE, percent: 50 }));
+    h.polling.emit('status-updated', status('Cancelled'));
+    await settle();
+
+    expect(h.calls).toHaveLength(4);
+    const totals = new Map<number, number>();
+    for (const call of h.calls) {
+      totals.set(call.spoolId, (totals.get(call.spoolId) ?? 0) + (call.usage.use_weight ?? 0));
+    }
+    // Linear charge at 50%: spool 11 gets (10 + 6) / 2, spool 22 gets (4 + 2) / 2.
+    expect(totals).toEqual(
+      new Map([
+        [11, 8],
+        [22, 3],
+      ])
+    );
+    expect(h.summaries[0].tools.map((tool) => [tool.toolId, tool.slotId, tool.amount])).toEqual([
+      [0, 1, 5],
+      [1, 2, 2],
+      [2, 1, 3],
+      [3, 2, 1],
+    ]);
+  });
+
   it('charges each spool its full estimate when the job completes', async () => {
     const h = makeHarness({ job: trackedJob() });
     h.polling.emit('status-updated', status('Printing', { fileName: FILE, percent: 50 }));

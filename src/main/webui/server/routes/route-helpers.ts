@@ -146,6 +146,27 @@ export function sendBackendError<T extends { success: boolean; error?: string }>
   return sendErrorResponse<T>(res, isClientSideBackendError(error) ? 400 : 500, describeBackendError(error));
 }
 
+/**
+ * Check a `materialMappings` payload for a tool that is mapped more than once.
+ *
+ * Each tool prints from exactly one slot, so a repeated `toolId` is an error. A
+ * repeated `slotId` is valid: several tools can print from the same slot (for
+ * example a four-colour file that uses black and white twice each), and the
+ * printer firmware accepts it.
+ *
+ * @returns The error message, or null when every tool appears once
+ */
+export function findDuplicateToolMappingError(mappings: readonly { readonly toolId: number }[]): string | null {
+  const toolIds = new Set<number>();
+  for (const mapping of mappings) {
+    if (toolIds.has(mapping.toolId)) {
+      return `Duplicate toolId in materialMappings: ${mapping.toolId}`;
+    }
+    toolIds.add(mapping.toolId);
+  }
+  return null;
+}
+
 function normalizeContextId(value: unknown): string | undefined {
   if (typeof value === 'string' && value.trim().length > 0) {
     return value.trim();

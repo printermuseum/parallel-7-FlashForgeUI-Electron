@@ -3,6 +3,8 @@
  *
  * Manages the modal experience for mapping tool requirements to material
  * station slots including validation, warnings, and final job start submission.
+ * One slot can feed several tools (black, white, black, white from two loaded
+ * spools); each tool has exactly one mapping.
  * Encapsulates all DOM rendering plus state management so callers only need
  * to trigger the modal or respond to confirmation events.
  */
@@ -28,6 +30,12 @@ import { apiRequest } from '../core/Transport.js';
 import { $, hideElement, showElement, showToast } from '../shared/dom.js';
 import { colorsDiffer, isAD5XJobFile, materialsMatch } from '../shared/formatting.js';
 import { sendJobStartRequest } from './job-control.js';
+import {
+  describeSlotMaterial,
+  sharedSlotNotices,
+  sharedSlotSpoolChoice,
+  toolsUsingSlot,
+} from './material-slot-usage.js';
 
 const DEFAULT_MATERIAL_GREY = 'var(--text-color-secondary)';
 const DEFAULT_SLOT_GREY = 'var(--surface-muted)';
@@ -111,6 +119,36 @@ export function refreshColorWarnings(): void {
   });
 
   warningEl.classList.remove('hidden');
+}
+
+/**
+ * AD5X only: one line per slot that feeds more than one tool. The printer does a
+ * full filament change on that slot each time the print changes between those
+ * tools. This is information only; it never disables Confirm. A tool changer
+ * (Creator 5 series, `hasMultiTool`) gets no notice. Shared wording with the
+ * desktop dialog.
+ */
+export function refreshSharedSlotNotice(): void {
+  const notice = getMaterialMatchingElement<HTMLDivElement>('material-matching-shared-slot');
+  const list = getMaterialMatchingElement<HTMLDivElement>('material-matching-shared-slot-list');
+  if (!notice || !list) {
+    return;
+  }
+
+  list.textContent = '';
+  const matchingState = getMaterialMatchingState();
+  const features = state.printerFeatures;
+  const singleNozzleStation = Boolean(features?.hasMaterialStation) && !features?.hasMultiTool;
+  const notices = matchingState && singleNozzleStation ? sharedSlotNotices(matchingState.mappings.values()) : [];
+
+  notices.forEach((text) => {
+    const item = document.createElement('div');
+    item.className = 'material-matching-warning-item';
+    item.textContent = text;
+    list.appendChild(item);
+  });
+
+  notice.classList.toggle('hidden', notices.length === 0);
 }
 
 /** Shared wording - keep in step with the desktop material matching dialog. */
@@ -317,6 +355,7 @@ function handleRemoveMapping(toolId: number): void {
   updateMaterialMatchingConfirmState();
   clearMaterialMessages();
   refreshColorWarnings();
+  refreshSharedSlotNotice();
 }
 
 export function renderMaterialRequirements(job: WebUIJobFile | undefined): void {
@@ -400,19 +439,10 @@ function handleToolSelection(toolId: number): void {
   renderMaterialSlots(matchingState.materialStation);
 }
 
-function isSlotAlreadyAssigned(slotDisplayId: number): boolean {
+/** Tools mapped to a slot. A slot can feed several tools, so this never blocks a choice. */
+function toolsMappedToSlot(slotId: number): number[] {
   const matchingState = getMaterialMatchingState();
-  if (!matchingState) {
-    return false;
-  }
-
-  for (const mapping of matchingState.mappings.values()) {
-    if (mapping.slotId === slotDisplayId) {
-      return true;
-    }
-  }
-
-  return false;
+  return matchingState ? toolsUsingSlot(matchingState.mappings.values(), slotId) : [];
 }
 
 export function renderMaterialSlots(status: MaterialStationStatus | null): void {
@@ -452,8 +482,11 @@ export function renderMaterialSlots(status: MaterialStationStatus | null): void 
       item.classList.add('empty');
     }
 
-    if (isSlotAlreadyAssigned(slot.slotId)) {
-      item.classList.add('assigned');
+    // A slot in use stays selectable and lists the tools that print from it.
+    const toolIds = toolsMappedToSlot(slot.slotId);
+    if (toolIds.length > 0) {
+      item.classList.add('in-use');
+      item.dataset.toolIds = toolIds.join(',');
     }
 
     const swatch = document.createElement('span');
@@ -471,7 +504,7 @@ export function renderMaterialSlots(status: MaterialStationStatus | null): void 
 
     const material = document.createElement('div');
     material.className = 'material-slot-material';
-    material.textContent = slot.isEmpty ? 'Empty' : slot.materialType || 'Unknown';
+    material.textContent = slot.isEmpty ? 'Empty' : describeSlotMaterial(slot.materialType, toolIds);
 
     info.appendChild(label);
     info.appendChild(material);
@@ -479,7 +512,7 @@ export function renderMaterialSlots(status: MaterialStationStatus | null): void 
     item.appendChild(swatch);
     item.appendChild(info);
 
-    if (slot.isEmpty || isSlotAlreadyAssigned(slot.slotId)) {
+    if (slot.isEmpty) {
       item.classList.add('disabled');
     }
 
@@ -536,12 +569,6 @@ function handleSlotSelection(slotInfo: MaterialSlotInfo): void {
     return;
   }
 
-  // slotId is already 1-based from API
-  if (isSlotAlreadyAssigned(slotInfo.slotId)) {
-    showMaterialError(`Slot ${slotInfo.slotId} is already assigned to another tool.`);
-    return;
-  }
-
   const mapping: MaterialMapping = {
     toolId: tool.toolId,
     slotId: slotInfo.slotId, // Already 1-based
@@ -550,11 +577,27 @@ function handleSlotSelection(slotInfo: MaterialSlotInfo): void {
     slotMaterialColor: slotInfo.materialColor || DEFAULT_SLOT_GREY,
   };
 
+  const previousSlotId = matchingState.mappings.get(tool.toolId)?.slotId;
   matchingState.mappings.set(tool.toolId, mapping);
   matchingState.selectedToolId = null;
 
+  // Tools on the same slot print from the same spool: take over the spool
+  // choice of a tool that already uses this slot.
+  if (matchingState.spools !== null && previousSlotId !== mapping.slotId) {
+    const sharedChoice = sharedSlotSpoolChoice(
+      matchingState.mappings.values(),
+      matchingState.spoolChoices,
+      tool.toolId,
+      mapping.slotId
+    );
+    if (sharedChoice !== undefined) {
+      matchingState.spoolChoices.set(tool.toolId, sharedChoice);
+    }
+  }
+
   clearMaterialMessages();
   refreshColorWarnings();
+  refreshSharedSlotNotice();
 
   renderMaterialRequirements(job);
   renderMaterialSlots(matchingState.materialStation);
@@ -618,6 +661,7 @@ export function resetMaterialMatchingState(): void {
   setMaterialMatchingState(null);
   state.pendingJobStart = null;
   clearMaterialMessages();
+  refreshSharedSlotNotice();
   updateMaterialMatchingConfirmState();
 
   // Let a hosting flow (the job uploader) know the user backed out, so it can
@@ -671,6 +715,7 @@ export async function openMaterialMatchingModal(
   renderMaterialMappings();
   updateMaterialMatchingConfirmState();
   clearMaterialMessages();
+  refreshSharedSlotNotice();
   showElement('material-matching-modal');
 
   void loadTrackingSpools(pending).then((spools) => {

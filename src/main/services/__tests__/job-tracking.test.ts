@@ -82,6 +82,36 @@ describe('buildTrackedTools', () => {
     );
     expect(tools).toEqual([{ toolId: 0, slotId: 1, spoolId: 7, usedG: 5, usedM: 2 }]);
   });
+
+  it('keeps one entry per tool when several tools share a slot', () => {
+    // Black, white, black, white from a station with one black and one white spool.
+    const tools = buildTrackedTools(
+      [
+        { toolId: 0, slotId: 1 },
+        { toolId: 1, slotId: 2 },
+        { toolId: 2, slotId: 1 },
+        { toolId: 3, slotId: 2 },
+      ],
+      [
+        { toolId: 0, spoolId: 7 },
+        { toolId: 1, spoolId: 8 },
+        { toolId: 2, spoolId: 7 },
+        { toolId: 3, spoolId: 8 },
+      ],
+      [
+        { toolId: 0, usedG: 5, usedM: null },
+        { toolId: 1, usedG: 3, usedM: null },
+        { toolId: 2, usedG: 2, usedM: null },
+        { toolId: 3, usedG: 1, usedM: null },
+      ]
+    );
+    expect(tools).toEqual([
+      { toolId: 0, slotId: 1, spoolId: 7, usedG: 5, usedM: null },
+      { toolId: 1, slotId: 2, spoolId: 8, usedG: 3, usedM: null },
+      { toolId: 2, slotId: 1, spoolId: 7, usedG: 2, usedM: null },
+      { toolId: 3, slotId: 2, spoolId: 8, usedG: 1, usedM: null },
+    ]);
+  });
 });
 
 describe('armUploadedJob', () => {

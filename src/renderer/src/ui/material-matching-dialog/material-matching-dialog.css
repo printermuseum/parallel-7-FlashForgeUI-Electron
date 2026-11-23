@@ -110,7 +110,7 @@
   gap: 12px;
 }
 
-.slot-item:hover:not(.disabled):not(.assigned) {
+.slot-item:hover:not(.disabled) {
   background-color: var(--surface-elevated);
   border-color: var(--border-color-focus);
 }
@@ -120,9 +120,9 @@
   background-color: color-mix(in srgb, var(--success-color) 10%, transparent);
 }
 
-.slot-item.assigned {
-  opacity: 0.5;
-  cursor: not-allowed;
+/* In use by one or more tools. Still selectable: several tools can share a slot. */
+.slot-item.in-use:not(.selected) {
+  border-color: color-mix(in srgb, var(--success-color) 45%, var(--border-color));
 }
 
 .slot-item.disabled {

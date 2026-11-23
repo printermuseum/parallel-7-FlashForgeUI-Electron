@@ -165,7 +165,8 @@ export class MaterialMatchingDialog {
   async assignToolToSlot(toolId: number, slotId: number): Promise<void> {
     await this.#selectRequirement(toolId);
 
-    const slot = this.page.locator(`.slot-item[data-slot-id="${slotId}"]:not(.disabled):not(.assigned)`).first();
+    // A slot in use by another tool stays selectable: several tools can share a slot.
+    const slot = this.page.locator(`.slot-item[data-slot-id="${slotId}"]:not(.disabled)`).first();
     await expect(slot, `slot ${slotId} should be selectable for tool ${toolId}`).toBeVisible();
     await slot.click();
   }
@@ -182,13 +183,24 @@ export class MaterialMatchingDialog {
   async assignToolToFirstAvailableSlot(toolId: number): Promise<number> {
     await this.#selectRequirement(toolId);
 
-    const slot = this.page.locator('.slot-item:not(.disabled):not(.assigned)').first();
+    const slot = this.page.locator('.slot-item:not(.disabled)').first();
     await expect(slot, `no selectable material station slot for tool ${toolId}`).toBeVisible();
 
     const slotId = await slot.getAttribute('data-slot-id');
     await slot.click();
 
     return Number(slotId ?? 0);
+  }
+
+  /** Material line of a slot, for example "PLA · Tool 1, Tool 2" when two tools use it. */
+  async getSlotMaterialText(slotId: number): Promise<string> {
+    return (await this.page.locator(`.slot-item[data-slot-id="${slotId}"] .slot-material`).first().textContent()) ?? '';
+  }
+
+  /** Text of the shared slot notice (AD5X only), or '' when it is hidden. */
+  async getSharedSlotNotice(): Promise<string> {
+    const notice = this.page.locator('#shared-slot-notice');
+    return (await notice.isVisible()) ? ((await notice.textContent()) ?? '') : '';
   }
 
   async #selectRequirement(toolId: number): Promise<void> {
