@@ -117,6 +117,8 @@ export class PrinterBackendAdapter extends EventEmitter {
   private oemCameraStreamUrl = '';
   private fallbackCameraStreamUrl = '';
   private lastFallbackProbeAt = 0;
+  private fallbackProbe: Promise<void> | null = null;
+  private disposed = false;
   private lastSnapshot: PrinterSnapshot | null = null;
   private lastStatusUpdate = new Date();
   private filamentUsageCache: { fileName: string; weight: number; length: number } | null = null;
@@ -172,7 +174,7 @@ export class PrinterBackendAdapter extends EventEmitter {
     if (this.api instanceof HttpPrinterBackend) {
       const info = await this.api.getMachineInfo();
       snapshot = snapshotFromMachineInfo(info, this.api.capabilities);
-      await this.updateCamera(info.CameraStreamUrl);
+      this.updateCamera(info.CameraStreamUrl);
     } else {
       snapshot = await this.api.getStatus();
     }
@@ -249,22 +251,49 @@ export class PrinterBackendAdapter extends EventEmitter {
 
   // ---- Camera --------------------------------------------------------------------------
 
-  private async updateCamera(oemUrl: string): Promise<void> {
+  /**
+   * Applies the camera URL the printer reports. When it reports none, starts the fallback probe
+   * in the background. The probe can take several seconds when nothing answers on the camera
+   * port (each attempt waits for a time-out or a refused connection), so it must never hold up
+   * a status read: the first read gates the backend registration, so a blocked read keeps the
+   * printer "not connected" for the routes while its context is already listed.
+   */
+  private updateCamera(oemUrl: string): void {
     const next = (oemUrl || '').trim();
     if (next !== '') {
       this.setCameraUrls(next, '');
       this.lastFallbackProbeAt = 0;
       return;
     }
-    if (this.fallbackCameraStreamUrl !== '') {
+    if (this.oemCameraStreamUrl !== '') {
+      // The printer stopped reporting its stream. Drop it now, do not wait for the probe.
       this.setCameraUrls('', this.fallbackCameraStreamUrl);
-      return;
     }
+    if (this.fallbackCameraStreamUrl !== '' || this.fallbackProbe) return;
     const now = Date.now();
     if (now - this.lastFallbackProbeAt < FALLBACK_CAMERA_RETRY_MS) return;
     this.lastFallbackProbeAt = now;
-    const detected = await this.api.detectCameraStream();
+    this.fallbackProbe = this.probeFallbackCamera().finally(() => {
+      this.fallbackProbe = null;
+    });
+  }
+
+  private async probeFallbackCamera(): Promise<void> {
+    let detected = '';
+    try {
+      detected = await this.api.detectCameraStream();
+    } catch (error) {
+      console.warn(`[Backend] Fallback camera probe failed: ${describeBackendError(error)}`);
+      return;
+    }
+    // A stream URL the printer reported during the probe wins; a disposed adapter keeps quiet.
+    if (this.disposed || this.oemCameraStreamUrl !== '') return;
     this.setCameraUrls('', detected);
+  }
+
+  /** Resolves when no fallback camera probe is running (for tests). */
+  public async waitForCameraProbe(): Promise<void> {
+    await this.fallbackProbe;
   }
 
   private setCameraUrls(oem: string, fallback: string): void {
@@ -622,6 +651,7 @@ export class PrinterBackendAdapter extends EventEmitter {
 
   /** Closes every connection to the printer (the TCP channel sends logout). */
   public async dispose(): Promise<void> {
+    this.disposed = true;
     this.filamentUsageCache = null;
     this.lastSnapshot = null;
     try {

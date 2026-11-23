@@ -9,7 +9,15 @@
  */
 
 import { describe, expect, it, jest } from '@jest/globals';
-import { NotSupportedError, type PrinterBackend, type PrinterModelId, resolveCapabilities } from '@ghosttypes/ff-api';
+import {
+  type FFMachineInfo,
+  HttpPrinterBackend,
+  MachineState,
+  NotSupportedError,
+  type PrinterBackend,
+  type PrinterModelId,
+  resolveCapabilities,
+} from '@ghosttypes/ff-api';
 import { PrinterBackendAdapter } from '../PrinterBackendAdapter.js';
 
 const fakeBackend = (model: PrinterModelId) => {
@@ -100,5 +108,67 @@ describe('PrinterBackendAdapter features', () => {
     const adapter = new PrinterBackendAdapter(fakeBackend('ad5x').api);
     const result = await adapter.setFiltration('internal');
     expect(result).toMatchObject({ success: false, error: 'Only the Adventurer 5M Pro has air filtration.' });
+  });
+});
+
+/** An HTTP backend whose status read answers at once and whose camera probe waits for the test. */
+const httpBackendWithSlowProbe = (model: PrinterModelId, cameraStreamUrl: string) => {
+  let finishProbe: (url: string) => void = () => {};
+  const detectCameraStream = jest.fn(
+    () =>
+      new Promise<string>((resolve) => {
+        finishProbe = resolve;
+      })
+  );
+  const info = {
+    MachineState: MachineState.Ready,
+    Status: 'ready',
+    PrintFileName: '',
+    ToolTemps: [],
+    Extruder: { current: 25, set: 0 },
+    PrintBed: { current: 25, set: 0 },
+    NozzleSize: '0.4',
+    CameraStreamUrl: cameraStreamUrl,
+  } as unknown as FFMachineInfo;
+  const api = Object.create(HttpPrinterBackend.prototype) as PrinterBackend;
+  Object.assign(api, {
+    model,
+    capabilities: resolveCapabilities(model),
+    getMachineInfo: jest.fn(async () => info),
+    detectCameraStream,
+  });
+  return { api, detectCameraStream, finishProbe: (url: string) => finishProbe(url) };
+};
+
+describe('PrinterBackendAdapter camera probe', () => {
+  it('finishes initialize without waiting for the fallback camera probe', async () => {
+    const { api, detectCameraStream, finishProbe } = httpBackendWithSlowProbe('ad5x', '');
+    const adapter = new PrinterBackendAdapter(api);
+    const listener = jest.fn();
+    adapter.on('feature-updated', listener);
+
+    // The probe never settles until the test lets it, so a blocking probe hangs here.
+    await adapter.initialize();
+    expect(detectCameraStream).toHaveBeenCalledTimes(1);
+    expect(adapter.isFeatureAvailable('camera')).toBe(false);
+
+    // A second status read while the probe runs does not start another probe.
+    await adapter.getStatus();
+    expect(detectCameraStream).toHaveBeenCalledTimes(1);
+
+    finishProbe('http://192.168.1.60:8080/?action=stream');
+    await adapter.waitForCameraProbe();
+    expect(adapter.getFeatures().camera.fallbackStreamUrl).toBe('http://192.168.1.60:8080/?action=stream');
+    expect(adapter.isFeatureAvailable('camera')).toBe(true);
+    expect(listener).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not probe when the printer reports its camera stream', async () => {
+    const { api, detectCameraStream } = httpBackendWithSlowProbe('adventurer-5m-pro', 'http://192.168.1.61:8080/stream');
+    const adapter = new PrinterBackendAdapter(api);
+
+    await adapter.initialize();
+    expect(detectCameraStream).not.toHaveBeenCalled();
+    expect(adapter.getFeatures().camera.oemStreamUrl).toBe('http://192.168.1.61:8080/stream');
   });
 });
