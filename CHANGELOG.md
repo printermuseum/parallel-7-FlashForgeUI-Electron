@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Unsupported commands.** A command that the printer cannot do now gives an error with the reason. In the WebUI, it is an HTTP 400 error. An example is a chamber temperature on a printer that has no chamber heater.
 - **WebUI temperatures on the Creator 5 series.** The WebUI sets the bed and extruder temperatures through the printer API. Before, it sent G-code, which the Creator 5 series cannot receive.
 - **Light control.** The light controls work for every Adventurer 5M, 5M Pro, AD5X, Creator 5, and Creator 5 Pro. The app sends the light command over HTTP, also for a light that you installed yourself. Legacy printers use the TCP connection, without a setting.
+- **Filament palettes come from ff-api.** The material station colors and materials for the AD5X and the Creator 5 series now come from `@ghosttypes/ff-api`, in the desktop app and the WebUI. The app no longer keeps its own copies.
 - **The Custom LEDs setting is removed.** You do not need it. The checkbox is no longer in the printer settings. Saved printers that have the setting still load. The app removes the setting from `printer_details.json`.
 
 ### Fixed

@@ -90,7 +90,7 @@ export interface MaterialStationStatus {
   /**
    * Printer model that owns this station, propagated to the polling layer so the
    * renderer can select the correct fixed filament palette (Creator 5 differs from
-   * AD5X — see `@shared/palette`). Optional; absent → treat as AD5X.
+   * AD5X — see ff-api `getPaletteForModel`). Optional; absent → treat as AD5X.
    */
   readonly printerModelType?: PrinterModelType;
 }

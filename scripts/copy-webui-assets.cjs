@@ -117,7 +117,7 @@ function rewriteModuleImports(content, buildId) {
 }
 
 function getModuleFiles(rootDir) {
-  const moduleDirectories = ['core', 'features', 'grid', 'shared', 'ui', 'lib'];
+  const moduleDirectories = ['core', 'features', 'grid', 'shared', 'ui', 'lib', 'vendor'];
   const moduleFiles = [path.join(rootDir, 'app.js')];
 
   for (const directory of moduleDirectories) {
@@ -149,13 +149,37 @@ function getModuleFiles(rootDir) {
   return moduleFiles;
 }
 
+/**
+ * Copies ff-api's browser-safe palette entry (the ES module build in `dist/esm`) to
+ * `vendor/ff-api`. The static client imports `@ghosttypes/ff-api/palettes`, and the import map
+ * in index.html points that name at this copy, so the palettes exist only in ff-api.
+ */
+function copyFfApiPalettes() {
+  const packageDir = path.dirname(require.resolve('@ghosttypes/ff-api/package.json'));
+  const esmDir = path.join(packageDir, 'dist', 'esm');
+  if (!fs.existsSync(path.join(esmDir, 'palettes.js'))) {
+    throw new Error(`ff-api palette ES modules missing at ${esmDir}. Build @ghosttypes/ff-api first.`);
+  }
+  const vendorDir = path.join(destDir, 'vendor', 'ff-api');
+  fs.rmSync(vendorDir, { recursive: true, force: true });
+  fs.cpSync(esmDir, vendorDir, { recursive: true });
+  logInfo('copied ff-api palettes to vendor/ff-api');
+}
+
+/** Adds the build stamp to the vendor URLs in the import map, so browsers reload them. */
+function versionImportMapUrls(content, buildId) {
+  return content.replace(/(["'])(\.\/vendor\/[^"'?]+\.js)(?:\?[^"']*)?(["'])/g, (_match, open, assetPath, close) => {
+    return `${open}${appendVersion(assetPath, buildId)}${close}`;
+  });
+}
+
 function applyBuildStamp(rootDir) {
   const buildId = createBuildId();
   const indexPath = path.join(rootDir, 'index.html');
 
   if (fs.existsSync(indexPath)) {
     const indexContent = fs.readFileSync(indexPath, 'utf8');
-    fs.writeFileSync(indexPath, rewriteHtmlAssetUrls(indexContent, buildId), 'utf8');
+    fs.writeFileSync(indexPath, versionImportMapUrls(rewriteHtmlAssetUrls(indexContent, buildId), buildId), 'utf8');
   }
 
   for (const modulePath of getModuleFiles(rootDir)) {
@@ -241,6 +265,7 @@ function copyWebUIAssets() {
     }
 
     logInfo(`lib file copy complete ${libCount}/${libFiles.length}`);
+    copyFfApiPalettes();
     applyBuildStamp(destDir);
   } catch (error) {
     logError(`error copying WebUI assets: ${error.message}`);

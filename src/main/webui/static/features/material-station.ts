@@ -21,7 +21,7 @@ import type {
 } from '../app.js';
 import { state } from '../core/AppState.js';
 import { apiRequest } from '../core/Transport.js';
-import { getPaletteForModel, type Palette } from '../shared/palette.js';
+import { getPaletteForModel, type Palette } from '@ghosttypes/ff-api/palettes';
 import { $, showToast } from '../shared/dom.js';
 import { getCurrentContextId } from './context-switching.js';
 import { openSpoolPicker } from './spoolman.js';

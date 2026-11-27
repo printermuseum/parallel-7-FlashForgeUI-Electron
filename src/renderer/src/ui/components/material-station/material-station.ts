@@ -12,10 +12,10 @@
  * - Real-time material slot visualization with color coding
  * - Active slot highlighting
  * - Per-context availability (printers with a material station: AD5X + Creator 5 / 5 Pro)
- * - Per-model fixed palette in the slot editor (AD5X vs Creator 5 — see @shared/palette)
+ * - Per-model fixed palette in the slot editor (AD5X vs Creator 5 — see ff-api `getPaletteForModel`)
  */
 
-import { getPaletteForModel, type Palette } from '@shared/palette.js';
+import { getPaletteForModel, type Palette } from '@ghosttypes/ff-api/palettes';
 import type { MaterialStationStatus } from '@shared/types/polling.js';
 import { BaseComponent } from '../base/component.js';
 import type { ComponentUpdateData } from '../base/types.js';
@@ -118,7 +118,7 @@ export class MaterialStationComponent extends BaseComponent {
   /**
    * Fixed filament palette for the connected printer, refreshed from polling data.
    * The Creator 5 / 5 Pro use a different palette than the AD5X; defaults to the
-   * AD5X palette until the model is known. See `@shared/palette`.
+   * AD5X palette until the model is known. See ff-api `getPaletteForModel` (`@ghosttypes/ff-api/palettes`).
    */
   private palette: Palette = getPaletteForModel(null);
 

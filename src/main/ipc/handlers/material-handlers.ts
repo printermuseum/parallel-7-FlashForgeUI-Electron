@@ -10,7 +10,7 @@
  * - registerMaterialHandlers(): Registers material station IPC handlers
  *
  * Applies to printers with a material station (AD5X and the Creator 5 / 5 Pro);
- * the fixed palette is selected per-printer via `@shared/palette`.
+ * the fixed palette is selected per-printer via ff-api `getPaletteForModel`.
  *
  * IPC Channels:
  * - `material:configure-slot` - Snap a Spoolman spool's material/color onto the
@@ -19,7 +19,7 @@
  *   the fixed palette by the renderer) to a slot. Spoolman-independent.
  */
 
-import { getPaletteForModel } from '@shared/palette.js';
+import { getPaletteForModel } from '@ghosttypes/ff-api';
 import { ipcMain } from 'electron';
 import { getConfigManager } from '../../managers/ConfigManager.js';
 import type { PrinterBackendManager } from '../../managers/PrinterBackendManager.js';

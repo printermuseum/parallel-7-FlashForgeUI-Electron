@@ -28,7 +28,11 @@ Hard-won rules. Violating any of these has shipped a bug. Grouped by area.
 7. The material-station grid component is `material-station` (renamed from
    `ifs-station`; saved layouts auto-migrate) and serves AD5X and Creator 5.
    Filament palettes are per-printer-family; Spoolman colors snap to the nearest
-   swatch via CIEDE2000.
+   swatch via CIEDE2000. The palettes exist ONLY in ff-api: main imports
+   `getPaletteForModel` from `@ghosttypes/ff-api`, the renderer and the WebUI static
+   client from the browser-safe `@ghosttypes/ff-api/palettes`. The static client gets
+   it through the import map in `index.html` and the `vendor/ff-api` copy that
+   `scripts/copy-webui-assets.cjs` makes. Never add a palette copy to this repo.
 8. Per-printer settings live directly on `PrinterDetails`
    (`context.printerDetails.showCameraFps`, …) — `PrinterDetailsManager` has no
    `getSettings()`. See `src/shared/types/printer.ts`.

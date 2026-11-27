@@ -43,6 +43,8 @@ Authoritative wire/data reference: `flashforge-api-docs/docs-wiki/AD5X-IFS-Mater
 
 ## 3. Core logic to port: the palette + nearest-match
 
+> **Now in ff-api.** The palettes and the nearest-match helpers live in `@ghosttypes/ff-api/palettes` (`getPaletteForModel()`, `Palette`, per-model colors and materials). The apps import them from there, also in the browser client (import map to `vendor/ff-api`). Do not copy the lists into an app. The text below is the original design.
+
 Create one small, framework-agnostic module (pure TS, no DOM/Electron deps) — e.g.
 `ifs-palette.ts`. It holds the fixed lists and two pure functions.
 
