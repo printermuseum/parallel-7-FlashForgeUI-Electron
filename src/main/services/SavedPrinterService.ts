@@ -109,17 +109,24 @@ export class SavedPrinterService extends EventEmitter {
   }
 
   /**
-   * Find matches between discovered printers and saved printers
-   * Matches are based on serial number comparison
+   * Find matches between discovered printers and saved printers.
+   *
+   * Matches on the serial number. Legacy printers (Adventurer 3 / 4) send no serial number
+   * in their discovery reply, so a reply without one matches a saved printer on the same
+   * IP address, or else on the same printer name (the IP can change with DHCP).
    */
   public findMatchingPrinters(discoveredPrinters: DiscoveredPrinter[]): SavedPrinterMatch[] {
     const savedPrinters = this.getSavedPrinters();
     const matches: SavedPrinterMatch[] = [];
+    const withoutSerial = discoveredPrinters.filter((discovered) => !discovered.serialNumber);
 
     for (const savedPrinter of savedPrinters) {
-      const discoveredMatch = discoveredPrinters.find(
-        (discovered) => discovered.serialNumber === savedPrinter.SerialNumber
-      );
+      const discoveredMatch =
+        discoveredPrinters.find(
+          (discovered) => !!discovered.serialNumber && discovered.serialNumber === savedPrinter.SerialNumber
+        ) ??
+        withoutSerial.find((discovered) => discovered.ipAddress === savedPrinter.IPAddress) ??
+        withoutSerial.find((discovered) => !!savedPrinter.Name && discovered.name === savedPrinter.Name);
 
       if (discoveredMatch) {
         matches.push({

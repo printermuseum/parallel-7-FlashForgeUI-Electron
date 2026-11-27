@@ -50,6 +50,25 @@ describe('SavedPrinterService', () => {
     mockPrinterDetailsManager.setLastUsedPrinter.mockResolvedValue(undefined);
   });
 
+  it('matches a legacy reply without a serial number on the IP address, then on the name', () => {
+    const service = SavedPrinterService.getInstance();
+
+    const byIp = service.findMatchingPrinters([
+      { name: 'Renamed', ipAddress: '192.168.1.10', serialNumber: '' },
+    ] as any);
+    expect(byIp.map((m) => [m.savedDetails.SerialNumber, m.ipAddressChanged])).toEqual([['SN-1', false]]);
+
+    const byName = service.findMatchingPrinters([
+      { name: 'Printer Two', ipAddress: '192.168.1.77', serialNumber: '' },
+    ] as any);
+    expect(byName.map((m) => [m.savedDetails.SerialNumber, m.ipAddressChanged])).toEqual([['SN-2', true]]);
+
+    // A reply with a serial number never matches on the IP address or the name.
+    expect(
+      service.findMatchingPrinters([{ name: 'Printer One', ipAddress: '192.168.1.10', serialNumber: 'SN-X' }] as any)
+    ).toEqual([]);
+  });
+
   it('matches discovered printers by serial number and prepares UI-ready saved printer data', () => {
     const service = SavedPrinterService.getInstance();
     const matches = service.findMatchingPrinters([
