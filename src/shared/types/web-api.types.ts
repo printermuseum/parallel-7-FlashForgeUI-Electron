@@ -113,7 +113,6 @@ export interface PrinterStatusData {
   chamberTemperature?: number;
   chamberTargetTemperature?: number;
   hasChamberControl?: boolean;
-  isCreator5Pro?: boolean;
   tvocLevel?: number;
 }
 
@@ -145,8 +144,8 @@ export interface PrinterFeatures {
   ledUsesLegacyAPI: boolean;
   /** Multi-tool printer (Creator 5 series) — gates the per-tool temperature card. */
   hasMultiTool: boolean;
-  /** Creator 5 Pro — gates the read-only TVOC air-quality display. */
-  isCreator5Pro: boolean;
+  /** A real air-quality (TVOC) reading: ff-api `capabilities.airQualitySensor` (Adventurer 5M Pro). */
+  hasAirQualitySensor: boolean;
   /** Raw G-code passthrough and homing (needs the TCP command channel). */
   gcodeCommands?: { available: boolean };
 }
@@ -177,7 +176,6 @@ export interface PrinterStatus {
   chamberTemperature?: number;
   chamberTargetTemperature?: number;
   hasChamberControl?: boolean;
-  isCreator5Pro?: boolean;
   tvocLevel?: number;
 }
 

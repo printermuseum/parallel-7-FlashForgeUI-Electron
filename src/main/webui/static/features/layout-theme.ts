@@ -500,9 +500,8 @@ export function isComponentSupported(componentId: string, features: PrinterFeatu
   }
 
   if (componentId === 'filtration-tvoc') {
-    // Shown for filtration-capable printers, and for the Creator 5 Pro which exposes
-    // a read-only TVOC air-quality reading (its filtration controls are hidden).
-    return Boolean(features.hasFiltration) || Boolean(features.isCreator5Pro);
+    // Shown for printers with filtration control or a real air-quality (TVOC) reading.
+    return Boolean(features.hasFiltration) || Boolean(features.hasAirQualitySensor);
   }
 
   // The single-nozzle temperature card and the multi-tool (Creator 5) card are

@@ -138,7 +138,6 @@ export interface PrinterStatus {
   chamberTemperature?: number;
   chamberTargetTemperature?: number;
   hasChamberControl?: boolean;
-  isCreator5Pro?: boolean;
   tvocLevel?: number;
 }
 
@@ -157,7 +156,7 @@ export interface PrinterFeatures {
   canCancel: boolean;
   ledUsesLegacyAPI?: boolean; // The light uses the legacy TCP channel (legacy printers)
   hasMultiTool?: boolean; // Creator 5 series — gates the per-tool temperature card
-  isCreator5Pro?: boolean; // Creator 5 Pro — gates the read-only TVOC display
+  hasAirQualitySensor?: boolean; // A real TVOC reading (ff-api airQualitySensor, 5M Pro)
   /** Raw G-code passthrough availability; gates the Home Axes (~G28) button. */
   gcodeCommands?: {
     available: boolean;

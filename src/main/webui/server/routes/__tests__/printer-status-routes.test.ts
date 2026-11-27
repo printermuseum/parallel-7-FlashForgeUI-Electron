@@ -112,7 +112,6 @@ describe('printer-status-routes', () => {
         formattedEta: '04:48',
         completionTime: null,
         elapsedTimeSeconds: 600,
-        isCreator5Pro: false,
         tvocLevel: 0,
       },
     });
@@ -144,7 +143,7 @@ describe('printer-status-routes', () => {
         canCancel: true,
         ledUsesLegacyAPI: false,
         hasMultiTool: false,
-        isCreator5Pro: false,
+        hasAirQualitySensor: true,
         gcodeCommands: { available: true },
       },
     });

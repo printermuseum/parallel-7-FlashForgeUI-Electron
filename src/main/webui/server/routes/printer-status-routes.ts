@@ -69,7 +69,6 @@ export function registerPrinterStatusRoutes(router: Router, deps: RouteDependenc
           chamberTemperature: chamber ? Math.round(chamber.current) : undefined,
           chamberTargetTemperature: chamber ? Math.round(chamber.target) : undefined,
           hasChamberControl: chamber ? true : undefined,
-          isCreator5Pro: deps.backendManager.getBackendForContext(contextId)?.modelType === 'creator-5-pro',
           tvocLevel: snapshot.filtration.tvocLevel,
         },
       };
@@ -98,8 +97,6 @@ export function registerPrinterStatusRoutes(router: Router, deps: RouteDependenc
       // Capabilities come from ff-api (`features.capabilities`), never from the model name.
       const caps = features.capabilities;
       const hasMultiTool = caps.toolCount > 1;
-      // The TVOC readout is shown on the Creator 5 Pro only (display policy).
-      const isCreator5Pro = caps.model === 'creator-5-pro';
 
       const featureResponse: PrinterFeatures = {
         hasCamera: deps.backendManager.isFeatureAvailable(contextId, 'camera'),
@@ -111,7 +108,7 @@ export function registerPrinterStatusRoutes(router: Router, deps: RouteDependenc
         canCancel: true,
         ledUsesLegacyAPI: caps.led.transport === 'tcp',
         hasMultiTool,
-        isCreator5Pro,
+        hasAirQualitySensor: caps.airQualitySensor,
         gcodeCommands: { available: caps.gcode.available },
       };
 
