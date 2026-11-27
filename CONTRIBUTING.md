@@ -52,7 +52,8 @@ that go into `main` are the maintainers' release PRs.
 
 > **Why the bump matters:** semver ranks `1.0.5` above every `1.0.5-alpha.N`. Publishing
 > `1.0.5-alpha.14` after the `1.0.5` stable would look *older* to the updater and break
-> alpha updates. After a stable release, the next alpha is always `1.0.6-alpha.1`.
+> alpha updates. After the stable `X.Y.Z`, the next alpha is always `X.Y.(Z+1)-alpha.1`
+> (for example, `1.0.7-alpha.1` after `1.0.6`).
 
 ---
 
