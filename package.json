@@ -28,6 +28,7 @@
     "build:win:raw": "npm run build:clean && electron-builder --win --publish never --config electron-builder-config.cjs && rimraf dist/win-unpacked",
     "build:mac": "tsx scripts/platform-build-wrapper.ts --platform mac",
     "build:mac:raw": "npm run build:clean && electron-builder --mac --publish never --config electron-builder-config.cjs",
+    "build:mac:linux": "bash scripts/release/mac-from-linux.sh",
     "build:ci:linux": "tsx scripts/platform-build-wrapper.ts --platform linux --ci",
     "build:ci:linux:raw": "npm run build:clean && electron-builder --linux --publish never --config electron-builder-config.cjs",
     "build:ci:win": "tsx scripts/platform-build-wrapper.ts --platform win --ci",
