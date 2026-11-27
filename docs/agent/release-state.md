@@ -1,7 +1,7 @@
 # Release State
 
 Volatile snapshot — update at every release or branch milestone. Last updated:
-2026-11-21.
+2026-11-27.
 
 ## Current
 
@@ -41,29 +41,32 @@ Known migration work:
 Overview and branch steps: `CONTRIBUTING.md` → Releasing. Channel derivation and
 changelog mechanics: [lessons.md](lessons.md) §22–24. GitHub Actions can no longer
 run (the GitHub account is restricted), and GitLab's free tier has no macOS runners,
-so builds are local:
+so builds are local. Machine setup, the ff-api `link:` build, and the WSL rules for
+agents are in [../tooling/building.md](../tooling/building.md).
 
 | Platform | Where | Command |
 |---|---|---|
 | Windows (nsis + portable) | Windows | `pnpm run build:win` |
 | Linux (AppImage, deb, rpm) | WSL Ubuntu, repo clone in `~/build/` (not `/mnt/c`) | `pnpm run build:linux` |
-| macOS (zip, x64 + arm64) | WSL Ubuntu | see below |
+| macOS (zip, x64 + arm64) | WSL Ubuntu, after `build:linux` | `pnpm run build:mac:linux` |
 
 **macOS from Linux.** electron-builder skips code signing on Linux, and its Linux-built
 mac zip replaces the app's symlinks with copies (≈340 MB, broken bundle). Do not ship
-it. Instead:
+it. `pnpm run build:mac:linux` (`scripts/release/mac-from-linux.sh`) makes the release
+files instead:
 
-1. `pnpm exec electron-builder --mac zip --x64 --arm64 --publish never --config electron-builder-config.cjs`
-   (only to produce `dist/mac/` and `dist/mac-arm64/`).
-2. Copy each `FlashForgeUI.app` out with `cp -a`, then sign it ad-hoc:
-   `rcodesign sign FlashForgeUI.app`. Confirm every Mach-O file has a signature with
-   `rcodesign print-signature-info` (ADHOC flag). `rcodesign verify` is buggy for ad-hoc
-   signatures — do not rely on it.
-3. Zip with symlinks kept: `zip -qry FlashForgeUI-<v>-mac.zip FlashForgeUI.app`
-   (and `-arm64-mac.zip`). The two zips are ≈130 MB each.
-4. Generate the blockmaps and `<channel>-mac.yml` from the re-zipped files. The helper
-   `~/build/tools/mac-finalize.cjs <dir> <version> <latest|alpha>` uses
-   electron-builder's own `buildBlockMap`.
+1. electron-builder produces `dist/mac/` and `dist/mac-arm64/`.
+2. Each `FlashForgeUI.app` is copied with `cp -a` and signed ad-hoc with
+   `rcodesign sign`. The script checks every Mach-O file with
+   `rcodesign print-signature-info` (ADHOC flag; 16 files per arch). `rcodesign verify`
+   is buggy for ad-hoc signatures — do not rely on it.
+3. Each bundle is zipped with symlinks kept (`zip -qry`; 14 symlinks). The zips are
+   ≈126 MB (x64) and ≈134 MB (arm64).
+4. `scripts/release/mac-finalize.cjs` writes the blockmaps and `<channel>-mac.yml` from
+   the re-zipped files with electron-builder's own `buildBlockMap`.
+5. The broken Linux-built zips and mac yml in `dist/` are deleted.
+
+Upload the files in `dist/mac-release/`. The run takes about 1.5 minutes.
 
 No DMG: it needs macOS `hdiutil`. electron-updater only uses the zip on macOS
 (`MacUpdater` requires it), so a DMG only matters for first-time downloads.

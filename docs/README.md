@@ -65,6 +65,7 @@ facts live in the files listed below. Add a row whenever a file is added.
 | Topic | File | Keywords |
 | --- | --- | --- |
 | Commands | [tooling/commands.md](tooling/commands.md) | pnpm scripts, docs tools, inspection |
+| Building & releasing | [tooling/building.md](tooling/building.md) | windows, linux, wsl, macos from linux, rcodesign, ff-api link, agent wsl rules |
 | Validation gates | [tooling/validation-gates.md](tooling/validation-gates.md) | typecheck, build, lint, commit conventions |
 
 ## Agent-facing

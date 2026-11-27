@@ -15,6 +15,8 @@ index. The high-traffic pages:
   changing, or reasoning about any test.
 - [docs/agent/release-state.md](docs/agent/release-state.md) — current versions,
   pending bumps, Electron 44 plan, release mechanics.
+- [docs/tooling/building.md](docs/tooling/building.md) — how to build the release
+  files (Windows, Linux/WSL, macOS from Linux) and the WSL rules for agents.
 - [docs/tooling/validation-gates.md](docs/tooling/validation-gates.md) — the
   ordered completion gates (type-check -> build -> lint) and commit conventions.
 

@@ -31,8 +31,11 @@ pnpm only (never npm/yarn). Verified against `package.json`.
 ## Build
 
 `build` (electron-vite all processes), `build:webui` (static client only),
-`build:win|linux|mac` (+ `:raw` and `build:ci:*` variants used by the release
-workflow). Reserve full builds for user requests or structural changes.
+`build:win|linux|mac` (+ `:raw` variants), `build:mac:linux` (signed macOS zips on
+Linux/WSL, after `build:linux`). The `build:ci:*` variants belonged to the frozen
+GitHub release workflow, which no longer runs. Platform steps and machine setup:
+[building.md](building.md). Reserve full builds for user requests or structural
+changes.
 
 ## Docs / inventory / inspection
 

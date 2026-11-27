@@ -103,7 +103,7 @@ The SSH-based tools (file manager, calibration assistant, remote reboot) current
 | Step | Instructions |
 | --- | --- |
 | **1. Download** | Grab the [latest release](https://gitlab.com/parallel-7/FlashForgeUI-Electron/-/releases/permalink/latest) for your platform |
-| **2. Install** | **Windows:** run the `.exe` installer<br>**macOS:** open the `.dmg` and drag to Applications<br>**Linux:** install the `.deb` or `.rpm`, or run the `.AppImage` directly &mdash; on Ubuntu 24.04+ prefer the `.deb`, see [Linux Notes](https://gitlab.com/parallel-7/FlashForgeUI-Electron/-/wikis/Auto-Start#sandbox--apparmor-on-ubuntu-2404) |
+| **2. Install** | **Windows:** run the `.exe` installer<br>**macOS:** unzip the `-mac.zip` (`-arm64-mac.zip` for Apple Silicon) and drag `FlashForgeUI.app` to Applications<br>**Linux:** install the `.deb` or `.rpm`, or run the `.AppImage` directly &mdash; on Ubuntu 24.04+ prefer the `.deb`, see [Linux Notes](https://gitlab.com/parallel-7/FlashForgeUI-Electron/-/wikis/Auto-Start#sandbox--apparmor-on-ubuntu-2404) |
 | **3. Connect** | Launch the app, use auto-discovery or enter your printer's IP, and add the [pairing code](https://gitlab.com/parallel-7/FlashForgeUI-Electron/-/wikis/1.-Pairing-your-printer) if prompted |
 | **4. Configure** | Optional: set up [remote access](https://gitlab.com/parallel-7/FlashForgeUI-Electron/-/wikis/3.-WebUI-Setup), [Discord alerts](https://gitlab.com/parallel-7/FlashForgeUI-Electron/-/wikis/Notifications), [Spoolman](https://gitlab.com/parallel-7/FlashForgeUI-Electron/-/wikis/5.-Spoolman-Integration), and [custom cameras](https://gitlab.com/parallel-7/FlashForgeUI-Electron/-/wikis/4.-Custom-Camera-Setup) |
 
@@ -124,9 +124,12 @@ pnpm install      # install dependencies
 pnpm dev          # start with hot reload
 pnpm build        # build main, renderer, and WebUI
 pnpm build:win    # package a Windows installer
-pnpm build:mac    # package a macOS build
+pnpm build:mac    # package a macOS build (on a Mac)
 pnpm build:linux  # package Linux artifacts
+pnpm build:mac:linux  # package the macOS zips on Linux or WSL (after build:linux)
 ```
+
+The full guide, with the machine setup for Windows, Linux, WSL, and macOS, is in [docs/tooling/building.md](docs/tooling/building.md).
 
 <div align="center">
 

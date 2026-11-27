@@ -62,7 +62,7 @@ that go into `main` are the maintainers' release PRs.
 
 | Tool | Version | Notes |
 | --- | --- | --- |
-| [Node.js](https://nodejs.org/) | 22.x | Matches the Node runtime bundled with Electron 39 and the version CI uses |
+| [Node.js](https://nodejs.org/) | 22.x | Matches the Node runtime bundled with Electron 39 |
 | [pnpm](https://pnpm.io/) | 10.x | Run `corepack enable` to use the exact version pinned in `package.json`. Don't use npm or yarn: the lockfile is `pnpm-lock.yaml` |
 | Git | any recent | |
 | [Go](https://go.dev/) | optional | Only needed for the documentation helper scripts (`pnpm docs:check`, `pnpm docs:combine`) |
@@ -225,7 +225,8 @@ channel (`alpha*.yml`), and a bare `X.Y.Z` publishes to `latest` (`latest*.yml`)
 The release notes are taken from the `CHANGELOG.md` section whose heading matches the
 version exactly: `## [<version>] - <YYYY-MM-DD>`.
 
-The exact build and upload commands are in
+The build steps for each platform, including the machine setup, are in
+[docs/tooling/building.md](docs/tooling/building.md). The upload commands are in
 [docs/agent/release-state.md](docs/agent/release-state.md).
 
 ### Alpha release
