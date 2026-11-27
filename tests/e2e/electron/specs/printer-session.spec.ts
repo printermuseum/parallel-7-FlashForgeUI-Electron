@@ -429,8 +429,11 @@ test.describe(`printer session (${getTrack()} track)`, () => {
 
         const discoveryTable = await DiscoveryTable.waitFor(electronApp);
         // Match on serial: it is the only identity that survives a DHCP lease change,
-        // and other printers may legitimately be on the same network.
-        await discoveryTable.connectTo(target.serialNumber);
+        // and other printers may legitimately be on the same network. Legacy printers
+        // send no serial in their discovery reply, so match those on the printer name.
+        await discoveryTable.connectTo(
+          target.manualConnectType === 'legacy' ? target.toSeededPrinter().Name : target.serialNumber
+        );
         await dismissConnectedWarningIfPresent(electronApp);
 
         // The profile already holds this printer's check code after step 1, so the
@@ -482,15 +485,15 @@ test.describe(`printer session (${getTrack()} track)`, () => {
 
         const manualConnect = await ManualConnectDialog.waitFor(app.electronApp);
 
-        // Modern types must ask for credentials; legacy must not.
-        expect(await manualConnect.requiresCredentials()).toBe(target.manualConnectType !== 'legacy');
-
         await manualConnect.fill({
           ipAddress: target.ipAddress,
           type: target.manualConnectType,
           serialNumber: target.serialNumber,
           checkCode: target.checkCode,
         });
+
+        // With the type selected: modern types must ask for credentials; legacy must not.
+        expect(await manualConnect.requiresCredentials()).toBe(target.manualConnectType !== 'legacy');
         await manualConnect.submit();
 
         await dismissConnectedWarningIfPresent(app.electronApp);

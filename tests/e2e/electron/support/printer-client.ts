@@ -127,6 +127,73 @@ export class PrinterClient {
   }
 }
 
+/**
+ * Out-of-band client for an emulated legacy printer (Adventurer 3 / 4).
+ *
+ * Legacy printers have no HTTP API, and the app holds the printer's TCP channel, so this
+ * client reads and sets the emulator's state through its internal /__state and
+ * /__scenario routes on the HTTP port. The same method names as PrinterClient keep the
+ * shared spec unchanged. Emulator only: real legacy printers have no such routes.
+ */
+export class EmulatorStateClient extends PrinterClient {
+  readonly #baseUrl: string;
+
+  constructor(params: { ipAddress: string; httpPort: number; serialNumber: string; checkCode: string }) {
+    super(params);
+    this.#baseUrl = `http://${params.ipAddress}:${params.httpPort}`;
+  }
+
+  async #state(): Promise<{
+    machineStatus: string;
+    led: { enabled: boolean };
+    printJob: { currentFile: string | null };
+    files: Array<{ name: string }>;
+  }> {
+    const response = await fetch(`${this.#baseUrl}/__state`);
+    if (!response.ok) {
+      throw new Error(`/__state responded ${response.status} ${response.statusText}`);
+    }
+    return ((await response.json()) as { state: never }).state;
+  }
+
+  async #scenario(scenario: Record<string, unknown>): Promise<void> {
+    const response = await fetch(`${this.#baseUrl}/__scenario`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ scenario }),
+    });
+    if (!response.ok) {
+      throw new Error(`/__scenario responded ${response.status} ${response.statusText}`);
+    }
+  }
+
+  override async getDetail(): Promise<PrinterDetail> {
+    const state = await this.#state();
+    return {
+      status: state.machineStatus,
+      lightStatus: state.led.enabled ? 'open' : 'close',
+      printFileName: state.printJob.currentFile ?? '',
+    };
+  }
+
+  override async getGcodeList(): Promise<GcodeListEntry[]> {
+    // A legacy upload is stored as 0:/user/<name>; compare on the bare name.
+    return (await this.#state()).files.map((file) => ({ gcodeFileName: file.name.replace(/^.*[\/]/, '') }));
+  }
+
+  override async setLight(state: 'open' | 'close'): Promise<void> {
+    await this.#scenario({ ledEnabled: state === 'open' });
+  }
+
+  override async cancelPrint(): Promise<void> {
+    await this.#scenario({ machineStatus: 'cancel' });
+  }
+
+  override async clearPlatform(): Promise<void> {
+    await this.#scenario({ machineStatus: 'ready' });
+  }
+}
+
 export interface SafetyCheckResult {
   wasPrinting: boolean;
   status: string;

@@ -60,6 +60,8 @@ const EMULATOR_PRINTERS: ReadonlyArray<{
   tcpPort: number;
   httpPort: number;
   hasMaterialStation: boolean;
+  /** Also part of the multi-printer set (several instances at once). */
+  multiPrinter: boolean;
 }> = [
   {
     label: 'Adventurer 5M Pro (emulated)',
@@ -69,6 +71,7 @@ const EMULATOR_PRINTERS: ReadonlyArray<{
     tcpPort: 8899,
     httpPort: 8898,
     hasMaterialStation: false,
+    multiPrinter: true,
   },
   {
     label: 'AD5X (emulated)',
@@ -78,6 +81,7 @@ const EMULATOR_PRINTERS: ReadonlyArray<{
     tcpPort: 8899,
     httpPort: 8898,
     hasMaterialStation: true,
+    multiPrinter: true,
   },
   {
     label: 'Creator 5 (emulated)',
@@ -87,6 +91,7 @@ const EMULATOR_PRINTERS: ReadonlyArray<{
     tcpPort: 8899,
     httpPort: 8898,
     hasMaterialStation: true,
+    multiPrinter: true,
   },
   {
     label: 'Creator 5 Pro (emulated)',
@@ -96,6 +101,37 @@ const EMULATOR_PRINTERS: ReadonlyArray<{
     tcpPort: 8899,
     httpPort: 8898,
     hasMaterialStation: true,
+    multiPrinter: true,
+  },
+  {
+    label: 'Adventurer 5M (emulated)',
+    model: 'adventurer-5m',
+    serial: 'E2E-SN-5M',
+    machineName: 'E2E-5M',
+    tcpPort: 8899,
+    httpPort: 8898,
+    hasMaterialStation: false,
+    multiPrinter: false,
+  },
+  {
+    label: 'Adventurer 4 (emulated)',
+    model: 'adventurer-4',
+    serial: 'E2E-SN-AD4',
+    machineName: 'E2E-AD4',
+    tcpPort: 8899,
+    httpPort: 8898,
+    hasMaterialStation: false,
+    multiPrinter: false,
+  },
+  {
+    label: 'Adventurer 3 (emulated)',
+    model: 'adventurer-3',
+    serial: 'E2E-SN-AD3',
+    machineName: 'E2E-AD3',
+    tcpPort: 8899,
+    httpPort: 8898,
+    hasMaterialStation: false,
+    multiPrinter: false,
   },
 ];
 
@@ -147,7 +183,9 @@ export const listMultiPrinterDescriptors = (): TargetDescriptor[] => {
     return listTargetDescriptors();
   }
 
-  return EMULATOR_PRINTERS.map((printer, index) => {
+  // The original four models only: the multi-printer spec runs several instances at
+  // once; the per-model checks for the others run in printer-session.spec.ts.
+  return EMULATOR_PRINTERS.filter((printer) => printer.multiPrinter).map((printer, index) => {
     const portOffset = index * 100;
     const tcpPort = printer.tcpPort + portOffset;
     const httpPort = printer.httpPort + portOffset;

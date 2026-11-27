@@ -13,7 +13,7 @@ reports a skip reason via `describeTrackSkipReason()` instead of silently passin
 
 ## Emulator track
 
-Four models from
+Seven models from
 [flashforge-emulator-v2](https://gitlab.com/GhostTypes/flashforge-emulator-v2),
 one instance per printer session (started once, shared by every step for that
 model); check code `123`; `simulationMode: 'manual'` (nothing advances on its own):
@@ -24,11 +24,23 @@ model); check code `123`; `simulationMode: 'manual'` (nothing advances on its ow
 | AD5X (emulated) | `adventurer-5x` | `E2E-SN-AD5X` | 8899 / 8898 | yes |
 | Creator 5 (emulated) | `creator-5` | `E2E-SN-CREATOR5` | 8899 / 8898 | yes |
 | Creator 5 Pro (emulated) | `creator-5-pro` | `E2E-SN-CREATOR5PRO` | 8899 / 8898 | yes |
+| Adventurer 5M (emulated) | `adventurer-5m` | `E2E-SN-5M` | 8899 / 8898 | no |
+| Adventurer 4 (emulated) | `adventurer-4` | `E2E-SN-AD4` | 8899 / 8898 | no |
+| Adventurer 3 (emulated) | `adventurer-3` | `E2E-SN-AD3` | 8899 / 8898 | no |
+
+`multi-printer.spec.ts` uses only the first four (`multiPrinter: true` in `track.ts`).
+
+**Legacy targets (Adventurer 3 / 4)** have no HTTP API, and the app holds their TCP
+channel, so their out-of-band client is `EmulatorStateClient`: it reads and sets the
+emulator's state through its internal `/__state` and `/__scenario` routes (emulator
+only). Their discovery reply has no serial number, so step 8 matches the discovery
+row on the printer name, and the app matches the saved printer on IP or name.
 
 Creator 5 instances are HTTP-only (no TCP server, even shifted ports — matching real
 firmware behavior); needs emulator commit `6563d9f`+. Emulator root defaults to
 `../flashforge-emulator-v2` (override `FF_EMULATOR_ROOT`; CI checks out to `emulator/`).
-31 tests + 2 conditional skips, ~3 minutes, one worker, 9 app launches.
+53 tests + 11 conditional skips, ~5 minutes, one worker, 15 app launches (two per printer
+set plus the multi-printer launch).
 
 **Process-group teardown — do not "simplify":** `emulator-harness.ts` spawns
 `npm run headless:instance`, so the port binder is a **grandchild** (npm → tsx); npm

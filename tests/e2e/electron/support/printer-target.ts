@@ -19,7 +19,7 @@
 import { type EmulatorModel, startEmulatorInstance } from '../helpers/emulator-harness';
 import type { SeededPrinter } from './electron-app';
 import { type HardwarePrinterConfig, resolveHardwarePrinter } from './hardware-config';
-import { PrinterClient } from './printer-client';
+import { EmulatorStateClient, PrinterClient } from './printer-client';
 import { deleteRemoteFile, remoteGcodeDirFor, waitForRemoteFile } from './sftp';
 
 export interface PrinterTarget {
@@ -133,6 +133,16 @@ export const createEmulatorTarget = async (params: EmulatorTargetParams): Promis
 
   const manualConnectType = emulatorModelToManualType(params.model);
   const isLegacy = manualConnectType === 'legacy';
+  // Legacy printers have no HTTP API: read the emulator's own state instead.
+  const makeClient = (): PrinterClient => {
+    const clientParams = {
+      ipAddress: ready.ip,
+      httpPort: params.httpPort,
+      serialNumber: params.serial,
+      checkCode: params.checkCode,
+    };
+    return isLegacy ? new EmulatorStateClient(clientParams) : new PrinterClient(clientParams);
+  };
 
   return {
     label: params.label,
@@ -145,21 +155,12 @@ export const createEmulatorTarget = async (params: EmulatorTargetParams): Promis
     hasMaterialStation: MATERIAL_STATION_TYPES.has(manualConnectType),
     // The emulator implements the printer HTTP/TCP APIs but runs no SSH server.
     supportsSftp: false,
-    client: new PrinterClient({
-      ipAddress: ready.ip,
-      httpPort: params.httpPort,
-      serialNumber: params.serial,
-      checkCode: params.checkCode,
-    }),
-    // No SSH on the emulator, so /gcodeList is the only listing available - and it is
-    // sufficient there because the emulator does report uploads through it.
+    client: makeClient(),
+    // No SSH on the emulator, so /gcodeList (or the emulator state for legacy printers)
+    // is the only listing available - and it is sufficient there because the emulator
+    // does report uploads through it.
     waitForUploadedFile: async (fileName: string, timeoutMs = 60_000) =>
-      await new PrinterClient({
-        ipAddress: ready.ip,
-        httpPort: params.httpPort,
-        serialNumber: params.serial,
-        checkCode: params.checkCode,
-      }).waitForFile(fileName, timeoutMs),
+      await makeClient().waitForFile(fileName, timeoutMs),
     removeUploadedFile: async () => {
       // Emulator state is discarded when the instance stops.
     },
