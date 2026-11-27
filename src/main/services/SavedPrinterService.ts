@@ -109,6 +109,24 @@ export class SavedPrinterService extends EventEmitter {
   }
 
   /**
+   * The discovered printer that is this saved printer: same serial number, or, for a reply
+   * without a serial number (legacy printers), the same IP address, else the same name.
+   */
+  public static findDiscoveredPrinter(
+    savedPrinter: Pick<StoredPrinterDetails, 'SerialNumber' | 'IPAddress' | 'Name'>,
+    discoveredPrinters: readonly DiscoveredPrinter[]
+  ): DiscoveredPrinter | undefined {
+    const withoutSerial = discoveredPrinters.filter((discovered) => !discovered.serialNumber);
+    return (
+      discoveredPrinters.find(
+        (discovered) => !!discovered.serialNumber && discovered.serialNumber === savedPrinter.SerialNumber
+      ) ??
+      withoutSerial.find((discovered) => discovered.ipAddress === savedPrinter.IPAddress) ??
+      withoutSerial.find((discovered) => !!savedPrinter.Name && discovered.name === savedPrinter.Name)
+    );
+  }
+
+  /**
    * Find matches between discovered printers and saved printers.
    *
    * Matches on the serial number. Legacy printers (Adventurer 3 / 4) send no serial number
@@ -118,15 +136,9 @@ export class SavedPrinterService extends EventEmitter {
   public findMatchingPrinters(discoveredPrinters: DiscoveredPrinter[]): SavedPrinterMatch[] {
     const savedPrinters = this.getSavedPrinters();
     const matches: SavedPrinterMatch[] = [];
-    const withoutSerial = discoveredPrinters.filter((discovered) => !discovered.serialNumber);
 
     for (const savedPrinter of savedPrinters) {
-      const discoveredMatch =
-        discoveredPrinters.find(
-          (discovered) => !!discovered.serialNumber && discovered.serialNumber === savedPrinter.SerialNumber
-        ) ??
-        withoutSerial.find((discovered) => discovered.ipAddress === savedPrinter.IPAddress) ??
-        withoutSerial.find((discovered) => !!savedPrinter.Name && discovered.name === savedPrinter.Name);
+      const discoveredMatch = SavedPrinterService.findDiscoveredPrinter(savedPrinter, discoveredPrinters);
 
       if (discoveredMatch) {
         matches.push({

@@ -52,7 +52,7 @@ import { getConnectionStateManager } from '../services/ConnectionStateManager.js
 import { getDebugLogService } from '../services/DebugLogService.js';
 import { getDialogIntegrationService } from '../services/DialogIntegrationService.js';
 import { getPrinterDiscoveryService } from '../services/PrinterDiscoveryService.js';
-import { getSavedPrinterService } from '../services/SavedPrinterService.js';
+import { getSavedPrinterService, SavedPrinterService } from '../services/SavedPrinterService.js';
 import { getThumbnailRequestQueue } from '../services/ThumbnailRequestQueue.js';
 import {
   detectPrinterModelType,
@@ -765,10 +765,12 @@ export class ConnectionFlowManager extends EventEmitter {
       this.loadingManager.show({ message: 'Locating printer on network...', canCancel: false });
       const discoveredPrinters = await this.discoveryService.scanNetwork();
 
-      const discoveredPrinter = discoveredPrinters.find((p) => p.serialNumber === selectedSerial);
+      const savedPrinter = this.savedPrinterService.getSavedPrinter(selectedSerial);
+      const discoveredPrinter = savedPrinter
+        ? SavedPrinterService.findDiscoveredPrinter(savedPrinter, discoveredPrinters)
+        : discoveredPrinters.find((p) => p.serialNumber === selectedSerial);
 
       if (!discoveredPrinter) {
-        const savedPrinter = this.savedPrinterService.getSavedPrinter(selectedSerial);
         if (savedPrinter) {
           this.loadingManager.showError(`${savedPrinter.Name} is not available on the network`, 4000);
         }
@@ -1094,8 +1096,8 @@ export class ConnectionFlowManager extends EventEmitter {
         try {
           console.log(`[Headless] Attempting to connect to ${savedPrinter.Name} (${savedPrinter.SerialNumber})`);
 
-          // Find matching discovered printer by serial number
-          const discoveredMatch = discoveredPrinters.find((dp) => dp.serialNumber === savedPrinter.SerialNumber);
+          // Find the discovered printer (serial number; IP or name for legacy printers)
+          const discoveredMatch = SavedPrinterService.findDiscoveredPrinter(savedPrinter, discoveredPrinters);
 
           let updatedPrinterDetails = savedPrinter;
 
