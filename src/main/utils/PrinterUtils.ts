@@ -8,32 +8,41 @@
  * formatting. Never add a PID table or a model-name switch here.
  */
 
-import { getModelSpec, resolveModel } from '@ghosttypes/ff-api';
+import { getModelSpec, type PrinterCapabilities, resolveCapabilities, resolveModel } from '@ghosttypes/ff-api';
+import type { PrinterControlFlags } from '@shared/types/PrinterContext.js';
 import type { PrinterClientType, PrinterModelType } from '@shared/types/printer.js';
 
 /**
- * Model types that support the remote "Reboot Printer" feature.
+ * Whether a printer model supports the remote reboot command.
  *
- * Reboot is delivered over the flashforge-easyssh root SSH/SFTP surface, which
- * is only provisioned on the Adventurer 5M / 5M Pro / AD5X. Creator 5 / 5 Pro
- * use a different (Klipper) SSH method that is not yet wired up, and legacy
- * printers have no SSH surface at all. Mirrored by a renderer-side guard in
- * ShellController.setRebootAvailable — keep both in sync when adding models.
- */
-const REBOOT_SUPPORTED_MODEL_TYPES: ReadonlySet<PrinterModelType> = new Set([
-  'adventurer-5m',
-  'adventurer-5m-pro',
-  'ad5x',
-]);
-
-/**
- * Whether a printer model supports the remote reboot command. Defense-in-depth:
- * the renderer also hides the menu item, but the main-process reboot handler
- * re-checks this before dispatching the SSH command.
+ * Reboot is delivered over the flashforge-easyssh root SSH/SFTP surface, which is
+ * provisioned on the dual-API printers only (Adventurer 5M / 5M Pro / AD5X). Creator 5 /
+ * 5 Pro use a different (Klipper) SSH method that is not yet wired up, and legacy printers
+ * have no SSH surface at all. The renderer hides the menu item from
+ * `PrinterControlFlags.reboot`; the main-process reboot handler re-checks this.
  * @param modelType The detected (PID-derived) printer model type.
  */
 export const isRebootSupportedModel = (modelType: PrinterModelType | undefined): boolean =>
-  !!modelType && REBOOT_SUPPORTED_MODEL_TYPES.has(modelType);
+  !!modelType && getModelSpec(modelType).family === 'dual-api';
+
+/**
+ * The controls the UI offers for a printer, from its ff-api capabilities. The renderer reads
+ * these flags instead of comparing model IDs.
+ */
+export const getControlFlags = (caps: PrinterCapabilities): PrinterControlFlags => ({
+  reboot: isRebootSupportedModel(caps.model),
+  toolChanger: caps.toolCount > 1,
+  gcode: caps.gcode.available,
+  localJobList: !caps.materialStation.available,
+  storedJobStart: caps.family !== 'http-only',
+});
+
+/**
+ * Control flags for a model before its backend is connected (model registry only).
+ * Returns undefined when the model is not known yet.
+ */
+export const getControlFlagsForModel = (modelType: PrinterModelType | undefined): PrinterControlFlags | undefined =>
+  modelType ? getControlFlags(resolveCapabilities(modelType)) : undefined;
 /**
  * Resolves the model of a saved printer that predates the stored `modelType`, from its
  * saved model name (the M115 / factory model string). Uses the ff-api resolver. An

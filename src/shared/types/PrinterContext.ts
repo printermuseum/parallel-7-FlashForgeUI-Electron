@@ -19,6 +19,26 @@
 import type { PrinterModelType } from './printer-backend/index.js';
 
 /**
+ * Which printer controls the UI offers. The main process computes these from the ff-api
+ * capabilities (never from the model name), so the renderer holds no model lists.
+ */
+export interface PrinterControlFlags {
+  /** Remote reboot over SSH (dual-API printers: Adventurer 5M, 5M Pro, AD5X). */
+  readonly reboot: boolean;
+  /** More than one tool head: use the unified tool-changer temperature card. */
+  readonly toolChanger: boolean;
+  /** Raw G-code passthrough (Home Axes, Send Commands). */
+  readonly gcode: boolean;
+  /** The printer lists its stored files (Start Local). Material-station printers use the recent list. */
+  readonly localJobList: boolean;
+  /**
+   * A stored file can be started from the recent or local list. False on HTTP-only printers:
+   * their file lists carry no per-tool material data, so the job cannot be matched to the slots.
+   */
+  readonly storedJobStart: boolean;
+}
+
+/**
  * Connection state for a printer context
  */
 export type ContextConnectionState = 'connected' | 'connecting' | 'disconnected' | 'error';
@@ -47,6 +67,9 @@ export interface PrinterContextInfo {
    * as the Creator 5 tool-changer layout migration. Optional for older payloads.
    */
   readonly modelType?: PrinterModelType;
+
+  /** Controls the UI offers for this printer, from the ff-api capabilities. */
+  readonly controls?: PrinterControlFlags;
 
   /** Printer serial number (stable identifier for layout/config persistence) */
   readonly serialNumber: string | null;

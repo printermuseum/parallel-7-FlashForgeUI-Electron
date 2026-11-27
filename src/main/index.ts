@@ -63,6 +63,7 @@ import { getDebugLogService } from './services/DebugLogService.js';
 import { setDebugModeEnabled } from '@shared/logging.js';
 import type { SpoolmanOfflineEvent, SpoolmanOnlineEvent } from './services/SpoolmanHealthMonitor.js';
 import { setHeadlessMode, isHeadlessMode } from './utils/HeadlessDetection.js';
+import { getControlFlags } from './utils/PrinterUtils.js';
 import { getHeadlessManager } from './managers/HeadlessManager.js';
 import { getLoadingManager } from './managers/LoadingManager.js';
 import { getAutoUpdateService } from './services/AutoUpdateService.js';
@@ -819,9 +820,10 @@ const setupConnectionEventForwarding = (): void => {
         success: true,
         printerName: eventData.printerDetails?.Name || 'Unknown',
         modelType: eventData.modelType || 'unknown',
-        gcodeAvailable: eventData.contextId
-          ? (backendManager.getFeatures(eventData.contextId)?.capabilities.gcode.available ?? true)
-          : true,
+        controls: (() => {
+          const caps = eventData.contextId ? backendManager.getFeatures(eventData.contextId)?.capabilities : undefined;
+          return caps ? getControlFlags(caps) : undefined;
+        })(),
         contextId: eventData.contextId,
         serialNumber: eventData.printerDetails?.SerialNumber,
         timestamp: new Date().toISOString(),

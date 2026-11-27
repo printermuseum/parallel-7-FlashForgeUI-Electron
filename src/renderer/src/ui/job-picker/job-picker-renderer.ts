@@ -20,8 +20,7 @@
 // Handles file grid display, selection, and thumbnail loading
 
 import { logVerbose } from '@shared/logging.js';
-import type { AD5XJobInfo, PrinterModelType } from '@shared/types/printer-backend/index.js';
-import { isCreator5ModelType } from '../gridstack/defaults.js';
+import type { AD5XJobInfo } from '@shared/types/printer-backend/index.js';
 import { initializeLucideIconsFromGlobal } from '../shared/lucide.js';
 import { describeStoredFileTracking } from './stored-file-tracking.js';
 
@@ -112,6 +111,8 @@ let selectedPrinterModel: string | null = null;
 // capabilities rather than the model name, so every material-station printer
 // (AD5X, Creator 5 / 5 Pro, and any future model) is handled the same way.
 let hasMaterialStation = false;
+/** Printer family from the ff-api capabilities (`dual-api`, `http-only`, `legacy`). */
+let printerFamily: string | null = null;
 let currentJobsData: readonly unknown[] = []; // Store full job data for AD5X
 // Spoolman tracking inputs for the stored-file indicator (null until the
 // status IPC resolves; the indicator is hidden when Spoolman is disabled).
@@ -237,14 +238,12 @@ function initializeJobPicker(): void {
 }
 
 /**
- * Whether the connected printer is a Creator 5 series tool-changer. Mirrors the
- * desktop controls-grid guard: resident local/recent jobs cannot be started on
- * these models because the firmware accepts no material mappings over the local
- * API. The IPC-supplied model type is a loose string on the wire, so it is cast
- * to the authoritative {@link PrinterModelType} before the centralized check.
+ * Whether stored jobs cannot be started on the connected printer. Mirrors the desktop
+ * controls-grid guard: HTTP-only printers (Creator 5 series) report no per-tool material
+ * data in their file lists, so the job cannot be matched to the slots.
  */
-function isCreator5Series(): boolean {
-  return isCreator5ModelType(selectedPrinterModel as PrinterModelType | null);
+function storedJobStartBlocked(): boolean {
+  return printerFamily === 'http-only';
 }
 
 /**
@@ -254,10 +253,10 @@ function isCreator5Series(): boolean {
 async function initializeDialog(isRecentFiles: boolean): Promise<void> {
   await checkPrinterCapabilities();
 
-  // Defensive: Creator 5 series cannot start resident local/recent jobs. The
-  // desktop controls-grid disables the entry buttons; this catches a picker
-  // reached via stale IPC and avoids opening an unusable file list.
-  if (isCreator5Series()) {
+  // Defensive: HTTP-only printers cannot start stored jobs. The desktop
+  // controls-grid disables the entry buttons; this catches a picker reached via
+  // stale IPC and avoids opening an unusable file list.
+  if (storedJobStartBlocked()) {
     showMessage('Local job management is not available on this printer.');
     return;
   }
@@ -289,6 +288,7 @@ async function checkPrinterCapabilities(): Promise<void> {
     if (isPrinterFeatures(features)) {
       // Capability-based material-station detection (AD5X, Creator 5 / 5 Pro, …).
       hasMaterialStation = features.capabilities.materialStation.available === true;
+      printerFamily = features.capabilities.family;
       // The material-station printers list stored files from the recent list only.
       printerCapabilities = { localJobs: !hasMaterialStation, recentJobs: true, startJobs: true };
 
@@ -693,8 +693,8 @@ async function handleSelectJob(): Promise<void> {
     return;
   }
 
-  // Defensive: Creator 5 series cannot start resident local/recent jobs.
-  if (isCreator5Series()) {
+  // Defensive: HTTP-only printers cannot start stored jobs.
+  if (storedJobStartBlocked()) {
     showMessage('Local job management is not available on this printer.');
     return;
   }

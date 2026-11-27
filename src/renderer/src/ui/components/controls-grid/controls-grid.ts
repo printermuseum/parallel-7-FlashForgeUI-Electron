@@ -29,10 +29,9 @@
  *   controlsGrid.update({ printerState: 'Printing', connectionState: true });
  */
 
-import type { PrinterModelType } from '@shared/types/printer-backend/index.js';
+import type { PrinterControlFlags } from '@shared/types/PrinterContext.js';
 import { BaseComponent } from '../base/component.js';
 import type { ComponentUpdateData } from '../base/types.js';
-import { isCreator5ModelType } from '../../gridstack/defaults.js';
 import './controls-grid.css';
 
 /**
@@ -234,9 +233,8 @@ export class ControlsGridComponent extends BaseComponent {
     isLegacyPrinter?: boolean;
     isActiveJob?: boolean;
     canControlPrint?: boolean;
-    gcodeAvailable?: boolean;
-    /** PID-derived model type; gates Creator 5 series local/recent job buttons. */
-    modelType?: PrinterModelType;
+    /** Control flags from the ff-api capabilities; undefined until the printer is known. */
+    controls?: PrinterControlFlags;
   } = {};
 
   /**
@@ -306,8 +304,7 @@ export class ControlsGridComponent extends BaseComponent {
         isLegacyPrinter: (data.backendCapabilities?.isLegacy as boolean) ?? false,
         isActiveJob: this.determineActiveJobState(data.printerState),
         canControlPrint: this.determineControlPrintCapability(data.printerState),
-        gcodeAvailable: (data.backendCapabilities?.gcodeAvailable as boolean) ?? true,
-        modelType: data.backendCapabilities?.modelType as PrinterModelType | undefined,
+        controls: data.backendCapabilities?.controls as PrinterControlFlags | undefined,
       };
 
       // Update internal state
@@ -468,20 +465,19 @@ export class ControlsGridComponent extends BaseComponent {
       } else if (mapping.id === 'btn-home-axes') {
         // Home Axes (~G28) is raw G-code. HTTP-only printers (Creator 5 series)
         // expose no TCP/G-code passthrough, so disable when gcode is unavailable.
-        if (this.currentState.gcodeAvailable === false) {
+        if (this.currentState.controls?.gcode === false) {
           shouldDisable = true;
           reason = 'G-code unavailable (HTTP-only printer)';
         }
       } else if (mapping.id === 'btn-start-recent' || mapping.id === 'btn-start-local') {
-        // Creator 5 series firmware neither sends nor accepts material mappings
-        // over the local API, so starting a previously-uploaded resident job
-        // dead-ends at material selection. Disable the local/recent job entry
-        // buttons for those models; fresh 3mf upload+start still works (parsed
-        // locally rather than via resident-file material mapping).
-        // The AD5X backend has no local file listing either (`localJobs: false`),
-        // so its Start Local button is disabled too; its recent list still works.
-        const isAD5XLocal = mapping.id === 'btn-start-local' && this.currentState.modelType === 'ad5x';
-        if (isCreator5ModelType(this.currentState.modelType) || isAD5XLocal) {
+        // HTTP-only printers (Creator 5 series) report no per-tool material data in
+        // their file lists, so a stored job cannot be matched to the slots: both
+        // buttons are off (upload + start still works, the file is parsed locally).
+        // Material-station printers (AD5X) start stored jobs from the recent list
+        // only, so Start Local is off for them.
+        const controls = this.currentState.controls;
+        const noLocalList = mapping.id === 'btn-start-local' && controls?.localJobList === false;
+        if (controls?.storedJobStart === false || noLocalList) {
           shouldDisable = true;
           reason = 'Local job management is not available on this printer.';
         }

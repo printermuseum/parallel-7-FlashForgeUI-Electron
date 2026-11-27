@@ -24,6 +24,7 @@ import type { PrinterBackendAdapter } from './PrinterBackendAdapter.js';
 import type { PrinterNotificationCoordinator } from '../services/notifications/PrinterNotificationCoordinator.js';
 import type { PrinterPollingService } from '../services/PrinterPollingService.js';
 import { getSpoolmanIntegrationService } from '../services/SpoolmanIntegrationService.js';
+import { getControlFlags, getControlFlagsForModel } from '../utils/PrinterUtils.js';
 
 /**
  * Complete printer context containing all state for a single printer connection
@@ -406,6 +407,9 @@ export class PrinterContextManager extends EventEmitter {
       ip: context.printerDetails.IPAddress,
       model: context.printerDetails.printerModel,
       modelType: context.printerDetails.modelType,
+      controls: context.backend
+        ? getControlFlags(context.backend.getFeatures().capabilities)
+        : getControlFlagsForModel(context.printerDetails.modelType),
       serialNumber: context.printerDetails.SerialNumber || null,
       status: context.connectionState,
       isActive: context.isActive,

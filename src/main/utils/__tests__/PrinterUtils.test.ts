@@ -6,6 +6,7 @@
 import { describe, expect, it } from '@jest/globals';
 import {
   detectPrinterModelType,
+  getControlFlagsForModel,
   getModelDisplayName,
   isHttpOnlyModel,
   isModernModel,
@@ -60,5 +61,56 @@ describe('getModelDisplayName', () => {
     expect(getModelDisplayName('creator-5-pro')).toBe('Creator 5 Pro');
     expect(getModelDisplayName('adventurer-4')).toBe('Adventurer 4');
     expect(getModelDisplayName('generic-legacy')).toBe('Legacy Printer');
+  });
+});
+
+describe('getControlFlagsForModel (UI controls from the ff-api capabilities)', () => {
+  it('gives the dual-API printers reboot, G-code and stored-job start', () => {
+    expect(getControlFlagsForModel('adventurer-5m')).toEqual({
+      reboot: true,
+      toolChanger: false,
+      gcode: true,
+      localJobList: true,
+      storedJobStart: true,
+    });
+    expect(getControlFlagsForModel('adventurer-5m-pro')?.reboot).toBe(true);
+  });
+
+  it('starts AD5X stored jobs from the recent list only', () => {
+    expect(getControlFlagsForModel('ad5x')).toEqual({
+      reboot: true,
+      toolChanger: false,
+      gcode: true,
+      localJobList: false,
+      storedJobStart: true,
+    });
+  });
+
+  it('gives the Creator 5 series the tool-changer layout and no G-code or stored-job start', () => {
+    for (const model of ['creator-5', 'creator-5-pro'] as const) {
+      expect(getControlFlagsForModel(model)).toEqual({
+        reboot: false,
+        toolChanger: true,
+        gcode: false,
+        localJobList: false,
+        storedJobStart: false,
+      });
+    }
+  });
+
+  it('gives legacy printers G-code and the local list but no reboot', () => {
+    for (const model of ['adventurer-4', 'adventurer-3', 'generic-legacy'] as const) {
+      expect(getControlFlagsForModel(model)).toEqual({
+        reboot: false,
+        toolChanger: false,
+        gcode: true,
+        localJobList: true,
+        storedJobStart: true,
+      });
+    }
+  });
+
+  it('returns undefined before the model is known', () => {
+    expect(getControlFlagsForModel(undefined)).toBeUndefined();
   });
 });

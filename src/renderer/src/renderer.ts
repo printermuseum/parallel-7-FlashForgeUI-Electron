@@ -29,6 +29,7 @@ import { computeThemePalette } from '@shared/themeColorUtils.js';
 import type { ThemeColors } from '@shared/types/config.js';
 import { DEFAULT_THEME } from '@shared/types/config.js';
 import type { PollingData } from '@shared/types/polling.js';
+import type { PrinterControlFlags } from '@shared/types/PrinterContext.js';
 import { RendererGridController } from './renderer/gridController.js';
 import { logMessage, setLogPanelComponent } from './renderer/logging.js';
 import {
@@ -45,7 +46,6 @@ import { ShortcutButtonController } from './renderer/shortcutButtons.js';
 import { getLucideIcons, initializeLucideIcons } from './renderer/utils/icons.js';
 // Component system imports
 import { type ComponentUpdateData, componentManager, PrinterTabsComponent } from './ui/components/index.js';
-import { isCreator5ModelType } from './ui/gridstack/defaults.js';
 import { editModeController } from './ui/gridstack/EditModeController.js';
 // GridStack system imports
 import { gridStackManager } from './ui/gridstack/GridStackManager.js';
@@ -138,33 +138,25 @@ let activeContextId: string | null = null;
 let activeContextSerial: string | null = null;
 
 /**
- * Reboot availability state for the active context (modelType + connection
- * status + display name). Mirrors the main-process guard; both must stay in
- * sync when adding reboot-capable models.
+ * The active context: its control flags (computed in the main process from the ff-api
+ * capabilities), connection status and display name.
  */
-interface ActiveRebootInfo {
-  modelType?: string;
+interface ActivePrinterInfo {
+  controls?: PrinterControlFlags;
   name?: string;
   status?: string;
 }
 
-let activeRebootInfo: ActiveRebootInfo = {};
-/** Whether the active printer supports raw G-code passthrough (gates Home Axes). */
-let activeGcodeAvailable = true;
-
-/** Whether a model type supports remote reboot (5M / 5M Pro / AD5X only). */
-function isRebootSupportedModel(modelType: string | undefined): boolean {
-  return modelType === 'adventurer-5m' || modelType === 'adventurer-5m-pro' || modelType === 'ad5x';
-}
+let activePrinterInfo: ActivePrinterInfo = {};
 
 /** Recompute Reboot menu item visibility from the active context state. */
 function updateRebootAvailability(): void {
-  const supported = isRebootSupportedModel(activeRebootInfo.modelType);
-  const connected = activeRebootInfo.status === 'connected';
+  const supported = activePrinterInfo.controls?.reboot === true;
+  const connected = activePrinterInfo.status === 'connected';
   shellController.setRebootAvailable(
     supported && connected,
     connected ? activeContextId : null,
-    activeRebootInfo.name ?? null
+    activePrinterInfo.name ?? null
   );
 }
 
@@ -221,8 +213,7 @@ function handleAllContextsRemoved(): void {
   editModeController.setActiveSerial(null);
 
   // No active context: hide the Reboot item.
-  activeRebootInfo = {};
-  activeGcodeAvailable = true;
+  activePrinterInfo = {};
   updateRebootAvailability();
 
   if (gridController.areComponentsInitialized()) {
@@ -336,8 +327,8 @@ async function initializePrinterTabs(): Promise<void> {
         logDebug(`[PerPrinter] Switching UI to context ${event.contextId} (serial: ${serialLabel})`);
 
         // Track reboot availability for the newly active context.
-        activeRebootInfo = {
-          modelType: event.contextInfo?.modelType,
+        activePrinterInfo = {
+          controls: event.contextInfo?.controls,
           name: event.contextInfo?.name,
           status: event.contextInfo?.status,
         };
@@ -345,8 +336,8 @@ async function initializePrinterTabs(): Promise<void> {
 
         // One-time tool-changer layout migration (Creator 5 series): swaps the
         // generic temperature card + tool-temps for the unified creator5-temperature
-        // card and persists it. Gated on the authoritative PID-derived model type.
-        const isToolChanger = isCreator5ModelType(event.contextInfo?.modelType);
+        // card and persists it. Gated on the tool count from the ff-api capabilities.
+        const isToolChanger = event.contextInfo?.controls?.toolChanger === true;
 
         if (!gridController.areComponentsInitialized()) {
           // First load: the migration is applied INSIDE initialize, after the layout
@@ -395,10 +386,10 @@ async function initializePrinterTabs(): Promise<void> {
 
       // Keep reboot availability in sync with the active context's status/model.
       if (event.contextId === activeContextId) {
-        activeRebootInfo = {
-          modelType: event.updates.modelType ?? activeRebootInfo.modelType,
-          name: event.updates.name ?? activeRebootInfo.name,
-          status: event.updates.status ?? activeRebootInfo.status,
+        activePrinterInfo = {
+          controls: event.updates.controls ?? activePrinterInfo.controls,
+          name: event.updates.name ?? activePrinterInfo.name,
+          status: event.updates.status ?? activePrinterInfo.status,
         };
         updateRebootAvailability();
       }
@@ -456,16 +447,10 @@ function initializePollingListeners(): void {
             // Add any other update data fields as needed by components
             printerState: pollingData.printerStatus?.state,
             connectionState: pollingData.isConnected,
-            backendCapabilities: {
-              // Model-derived and authoritative: HTTP-only models (Creator 5 series)
-              // expose no G-code passthrough. activeRebootInfo.modelType tracks the
-              // ACTIVE context via context events, so this stays correct across
-              // context switches even when the backend-initialized event raced boot.
-              gcodeAvailable: isCreator5ModelType(activeRebootInfo.modelType) ? false : activeGcodeAvailable,
-              // Plumb the active model type so the controls-grid component can
-              // gate model-specific buttons (e.g. Creator 5 local/recent jobs).
-              modelType: activeRebootInfo.modelType,
-            },
+            // Control flags of the ACTIVE context (from the ff-api capabilities). They
+            // track context events, so they stay correct across context switches even
+            // when the backend-initialized event raced boot.
+            backendCapabilities: { controls: activePrinterInfo.controls },
           };
 
           // Update all components with centralized manager
@@ -520,7 +505,7 @@ function initializeStateAndEventListeners(): void {
         printerName: string;
         modelType: string;
         backendType?: string;
-        gcodeAvailable?: boolean;
+        controls?: PrinterControlFlags;
         contextId?: string;
         timestamp: string;
       };
@@ -541,13 +526,12 @@ function initializeStateAndEventListeners(): void {
       // reboot info) silently keep their optimistic defaults.
       const activeContextUnset = !activeContextId;
       if (!data.contextId || data.contextId === activeContextId || activeContextUnset) {
-        activeRebootInfo = {
-          modelType: data.modelType && data.modelType !== 'unknown' ? data.modelType : activeRebootInfo.modelType,
-          name: data.printerName ?? activeRebootInfo.name,
+        activePrinterInfo = {
+          controls: data.controls ?? activePrinterInfo.controls,
+          name: data.printerName ?? activePrinterInfo.name,
           status: 'connected',
         };
         updateRebootAvailability();
-        activeGcodeAvailable = data.gcodeAvailable ?? true;
       }
     });
 
