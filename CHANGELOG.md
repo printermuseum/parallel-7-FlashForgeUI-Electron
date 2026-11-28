@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.7-alpha.1] - 2026-11-27
+
 ### Added
 
 - **Fullscreen button on the camera preview, in the desktop app and the WebUI.** A button in the top-left corner of the camera preview expands the video to fill the screen and hides the rest of the app or page. Click it again, or press Esc, to return. In the WebUI the button only appears in browsers that support fullscreen for page elements.
@@ -1247,7 +1249,9 @@ The 1.0.4 stable release consolidates the 1.0.4-alpha cycle: a major new Calibra
 ### Changed
 - README.md - Added download link to v1.0.0 release and feature comparison table (fcd8750)
 
-[Unreleased]: https://github.com/Parallel-7/FlashForgeUI-Electron/compare/v1.0.5...alpha
+[Unreleased]: https://gitlab.com/parallel-7/FlashForgeUI-Electron/-/compare/v1.0.7-alpha.1...alpha
+[1.0.7-alpha.1]: https://gitlab.com/parallel-7/FlashForgeUI-Electron/-/compare/v1.0.6...v1.0.7-alpha.1
+[1.0.6]: https://gitlab.com/parallel-7/FlashForgeUI-Electron/-/compare/v1.0.5...v1.0.6
 [1.0.5]: https://github.com/Parallel-7/FlashForgeUI-Electron/compare/v1.0.4...v1.0.5
 [1.0.4]: https://github.com/Parallel-7/FlashForgeUI-Electron/compare/v1.0.4-alpha.4...v1.0.4
 [1.0.4-alpha.4]: https://github.com/Parallel-7/FlashForgeUI-Electron/compare/v1.0.4-alpha.3...v1.0.4-alpha.4
