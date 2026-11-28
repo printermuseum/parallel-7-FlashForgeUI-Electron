@@ -13,11 +13,16 @@ Volatile snapshot — update at every release or branch milestone. Last updated:
   GitHub repo** — installs that skip 1.0.6 still check it. Archiving is fine.
 - **Previous stable: 1.0.5** (2026-10-17; re-released 2026-10-21 with ad-hoc-signed
   macOS builds).
-- **`alpha`: 1.0.7-alpha.1** (version bumped, unreleased).
+- **Latest alpha: 1.0.7-alpha.1** (2026-11-27, tag `v1.0.7-alpha.1`), the first alpha on GitLab:
+  ff-api 3.0.0 backends, slicer-meta 1.6.0. The update feed's `alpha*.yml` point to it;
+  `latest*.yml` stay on 1.0.6.
+- **README stable links are pinned** to `/-/releases/v<stable>` (now `v1.0.6`) on `main`
+  and `alpha`. GitLab has no pre-release flag, so `/-/releases/permalink/latest` would
+  point to the newest alpha. Update the pin at every stable release.
 - **Dependencies on `alpha`:** `@ghosttypes/ff-api` `^3.0.0` (the per-family backend
   rewrite, published on public npm 2026-11-27) and `@parallel-7/slicer-meta` `1.6.0`
   (1.6.0 fixes slicer detection for OrcaSlicer 2.5 files). Both install from the registry.
-  The app needs a live GUI test with real printers before the next release.
+  Live-tested with real printers for 1.0.7-alpha.1.
 - **GitLab MR !1** (camera fullscreen toggle, by llevity) is cherry-picked onto local `alpha` (author kept). The hashes differ from the MR, so close the MR by hand after the push, with a thank-you.
 - **Fixed for 1.0.7:** the About dialog docs button now opens the wiki (`ABOUT_DIALOG_LINKS` in `src/main/ipc/handlers/dialog-handlers.ts`).
 

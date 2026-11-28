@@ -242,7 +242,9 @@ The build steps for each platform, including the machine setup, are in
 
 1. On `alpha`, set `version` to the stable number (`1.0.7-alpha.N` → `1.0.7`). Add a
    `## [1.0.7] - <date>` section that sums up the whole alpha cycle, and make sure the
-   README is current.
+   README is current. Change the README's stable download links to the new tag
+   (`/-/releases/v1.0.7`). They are pinned, because GitLab's `permalink/latest` also
+   picks alpha releases.
 2. Make sure `alpha` contains everything on `main` (merge `main` into `alpha` if needed).
 3. Merge `alpha` into `main`, and tag `v<version>`.
 4. Live-test the build on real printers.
