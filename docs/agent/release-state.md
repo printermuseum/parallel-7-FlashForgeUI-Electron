@@ -15,8 +15,8 @@ Volatile snapshot — update at every release or branch milestone. Last updated:
   macOS builds).
 - **`alpha`: 1.0.7-alpha.1** (version bumped, unreleased).
 - **Dependencies on `alpha`:** `@ghosttypes/ff-api` `^3.0.0` (the per-family backend
-  rewrite, published on public npm 2026-11-27) and `@parallel-7/slicer-meta` `1.5.3`
-  (1.5.1 to 1.5.3 change only packaging and licensing). Both install from the registry.
+  rewrite, published on public npm 2026-11-27) and `@parallel-7/slicer-meta` `1.6.0`
+  (1.6.0 fixes slicer detection for OrcaSlicer 2.5 files). Both install from the registry.
   The app needs a live GUI test with real printers before the next release.
 - **GitLab MR !1** (camera fullscreen toggle, by llevity) is cherry-picked onto local `alpha` (author kept). The hashes differ from the MR, so close the MR by hand after the push, with a thank-you.
 - **Fixed for 1.0.7:** the About dialog docs button now opens the wiki (`ABOUT_DIALOG_LINKS` in `src/main/ipc/handlers/dialog-handlers.ts`).
