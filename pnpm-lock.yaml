@@ -42,8 +42,8 @@ importers:
         specifier: ^3.0.0
         version: 3.0.0
       '@parallel-7/slicer-meta':
-        specifier: 1.5.3
-        version: 1.5.3
+        specifier: 1.6.0
+        version: 1.6.0
       electron-log:
         specifier: ^5.4.3
         version: 5.4.3
@@ -1181,8 +1181,9 @@ packages:
   '@nodable/entities@2.1.1':
     resolution: {integrity: sha512-Pig3HxDIoMgjdEH8OCf/dkcTmLFjJRjWuq8jSnklu284/TKOPibSRERmOykiwmyXTtv61mP+44f3GMx0tLAyjg==}
 
-  '@parallel-7/slicer-meta@1.5.3':
-    resolution: {integrity: sha512-p/yeMgAnVftKf4RGxVH/cwW2OmD6mR5xrU47W64QnVtMA/mMtWN3D6wsqYSo7f+qwkvwJUJHOaLBhan+Dui8cQ==}
+  '@parallel-7/slicer-meta@1.6.0':
+    resolution: {integrity: sha512-cth5chImTaN99mV+Zmb/pXxuHyZasSckG5OkiBfnMJnfZbRYSOiRcPTGDjVh8cHOMY/uoAH5u+f20D/iJO1nFg==}
+    engines: {node: '>=20'}
 
   '@pdf-lib/standard-fonts@1.0.0':
     resolution: {integrity: sha512-hU30BK9IUN/su0Mn9VdlVKsWBS6GyhVfqjwl1FjZN4TxP6cCw0jP2w7V3Hf5uX7M0AZJ16vey9yE0ny7Sa59ZA==}
@@ -4989,7 +4990,7 @@ snapshots:
 
   '@nodable/entities@2.1.1': {}
 
-  '@parallel-7/slicer-meta@1.5.3':
+  '@parallel-7/slicer-meta@1.6.0':
     dependencies:
       adm-zip: 0.6.1
       date-fns: 4.1.0

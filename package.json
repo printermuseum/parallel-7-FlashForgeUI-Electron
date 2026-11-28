@@ -102,7 +102,7 @@
   },
   "dependencies": {
     "@ghosttypes/ff-api": "^3.0.0",
-    "@parallel-7/slicer-meta": "1.5.3",
+    "@parallel-7/slicer-meta": "1.6.0",
     "electron-log": "^5.4.3",
     "electron-updater": "^6.8.9",
     "express": "^5.3.0",
