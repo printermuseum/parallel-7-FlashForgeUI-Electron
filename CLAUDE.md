@@ -39,8 +39,8 @@ printer behavior: the per-family backends, `connectPrinter()`, the model registr
 (capabilities, palettes) and the `PrinterSnapshot` status model. The app keeps only
 `PrinterBackendAdapter` (app policy) and `snapshot-display.ts`
 ([docs/architecture/printer-backends.md](docs/architecture/printer-backends.md)).
-On `alpha` it is linked from `../ff-5mp-api-ts` (`link:` in `package.json`); set it back
-to a published version before any release. ff-api
+The app uses version `^3.0.0` from public npm. A local `link:` to `../ff-5mp-api-ts`
+is for library development only; revert it before any release. ff-api
 behavior fixes there propagate to the other `ff-5mp-api-*` ports, the frontends,
 flashforge-api-docs, and flashforge-emulator-v2. FlashForgeWebUI shares the WebUI
 client — mirror user-facing WebUI changes into it. FlashForge-EasySSH provisions

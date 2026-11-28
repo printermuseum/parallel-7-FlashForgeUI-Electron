@@ -69,9 +69,10 @@ Hard-won rules. Violating any of these has shipped a bug. Grouped by area.
 17. If printers connect but tabs/discovery rows look wrong, inspect `src/main/index.ts`,
     `PrinterDiscoveryService.ts`, and renderer tab updates together — one-layer
     patches reintroduce the discovery bug.
-18. On `alpha`, `@ghosttypes/ff-api` is `link:../ff-5mp-api-ts` (the unreleased
-    per-family rewrite). Set it back to a published version before any release. A
-    published ff-api installs from public npm — no `.npmrc`/token needed.
+18. `@ghosttypes/ff-api` comes from public npm (no `.npmrc`/token needed). A
+    `link:../ff-5mp-api-ts` (or `file:`) dependency is only for library development.
+    Revert it to a published version before any release — a release never ships a
+    local link.
 
 ## WebUI
 

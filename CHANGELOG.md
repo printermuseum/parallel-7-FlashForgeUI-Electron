@@ -13,7 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- **Printer logic moved into ff-api.** FlashForgeUI no longer has its own printer backends, model tables, or status transformer. It uses the per-family backends of `@ghosttypes/ff-api`: one backend for the Adventurer 5M, 5M Pro and AD5X, one for the Creator 5 series, and one for the Adventurer 3, Adventurer 4 and other older printers. The library also supplies the printer capabilities and the status data. The desktop app and the WebUI both use this. On this branch the library is a local build that is not published yet.
+- **Printer logic moved into ff-api.** FlashForgeUI no longer has its own printer backends, model tables, or status transformer. It uses the per-family backends of `@ghosttypes/ff-api`: one backend for the Adventurer 5M, 5M Pro and AD5X, one for the Creator 5 series, and one for the Adventurer 3, Adventurer 4 and other older printers. The library also supplies the printer capabilities and the status data. The desktop app and the WebUI both use this. The app uses `@ghosttypes/ff-api` 3.0.0.
 - **The Adventurer 3 and Adventurer 4 are identified.** They connect with their own clients and show their model name. Before, they showed as "Legacy Printer".
 - **Unsupported commands.** A command that the printer cannot do now gives an error with the reason. In the WebUI, it is an HTTP 400 error. An example is a chamber temperature on a printer that has no chamber heater.
 - **WebUI temperatures on the Creator 5 series.** The WebUI sets the bed and extruder temperatures through the printer API. Before, it sent G-code, which the Creator 5 series cannot receive.

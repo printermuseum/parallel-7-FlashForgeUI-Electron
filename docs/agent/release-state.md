@@ -14,11 +14,10 @@ Volatile snapshot — update at every release or branch milestone. Last updated:
 - **Previous stable: 1.0.5** (2026-10-17; re-released 2026-10-21 with ad-hoc-signed
   macOS builds).
 - **`alpha`: 1.0.7-alpha.1** (version bumped, unreleased).
-- **ff-api is linked locally on `alpha`.** `package.json` points `@ghosttypes/ff-api`
-  at `link:../ff-5mp-api-ts` (the unreleased per-family backend rewrite, local commits
-  only). Before any release, ff-api must be published and the dependency set back to a
-  registry version. The app needs a live GUI test with real printers before that release.
-- **Pending dependency bump:** `@parallel-7/slicer-meta` 1.5.3 (releases ship 1.5.0).
+- **Dependencies on `alpha`:** `@ghosttypes/ff-api` `^3.0.0` (the per-family backend
+  rewrite, published on public npm 2026-11-27) and `@parallel-7/slicer-meta` `1.5.3`
+  (1.5.1 to 1.5.3 change only packaging and licensing). Both install from the registry.
+  The app needs a live GUI test with real printers before the next release.
 - **GitLab MR !1** (camera fullscreen toggle, by llevity) is cherry-picked onto local `alpha` (author kept). The hashes differ from the MR, so close the MR by hand after the push, with a thank-you.
 - **Fixed for 1.0.7:** the About dialog docs button now opens the wiki (`ABOUT_DIALOG_LINKS` in `src/main/ipc/handlers/dialog-handlers.ts`).
 
@@ -41,7 +40,7 @@ Known migration work:
 Overview and branch steps: `CONTRIBUTING.md` → Releasing. Channel derivation and
 changelog mechanics: [lessons.md](lessons.md) §22–24. GitHub Actions can no longer
 run (the GitHub account is restricted), and GitLab's free tier has no macOS runners,
-so builds are local. Machine setup, the ff-api `link:` build, and the WSL rules for
+so builds are local. Machine setup, the optional local ff-api build, and the WSL rules for
 agents are in [../tooling/building.md](../tooling/building.md).
 
 | Platform | Where | Command |

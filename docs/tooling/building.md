@@ -77,37 +77,37 @@ git checkout alpha
 
 ### The ff-api dependency
 
-On `alpha`, `package.json` can point `@ghosttypes/ff-api` at a local folder
-(`link:../ff-5mp-api-ts`) instead of a published version. Check before you build:
+The app uses the published `@ghosttypes/ff-api` package (version `^3.0.0`) from public
+npm. `pnpm install` downloads it. You don't need to build ff-api, and you don't need a
+token or an `.npmrc`.
 
-```bash
-grep '"@ghosttypes/ff-api"' package.json
-```
+The package must contain `dist/esm/` and `palettes/`, because the WebUI page loads the
+palette module from it.
 
-If the value starts with `link:`, build the library in a sibling folder first. ff-api
-uses pnpm; `npm install` fails in it.
+**Optional: build against a local ff-api checkout.** Do this only when you change ff-api
+and the app together. ff-api uses pnpm; `npm install` fails in it.
 
-```bash
-cd ~/build
-git clone https://gitlab.com/GhostTypes/ff-5mp-api-ts.git
-cd ff-5mp-api-ts
-pnpm install --frozen-lockfile
-pnpm run build
-```
+1. Clone and build ff-api in a sibling folder:
 
-A release must use a published ff-api version, never a `link:`. To rehearse that form
-locally, pack the library and install the package file in the build clone:
+   ```bash
+   cd ~/build
+   git clone https://gitlab.com/GhostTypes/ff-5mp-api-ts.git
+   cd ff-5mp-api-ts
+   pnpm install --frozen-lockfile
+   pnpm run build
+   ```
 
-```bash
-cd ~/build/ff-5mp-api-ts
-pnpm pack
-cd ~/build/FlashForgeUI-Electron
-pnpm add "@ghosttypes/ff-api@file:../ff-5mp-api-ts/<file>.tgz"
-```
+2. Point the app at that folder. Use `link:` for a live link, or pack the library
+   (`pnpm pack`) and install the package file:
 
-Do not commit that change. The published package must contain `dist/esm/` and
-`palettes/`, because the WebUI page loads the palette module from it. The `pnpm pack`
-output lists both.
+   ```bash
+   cd ~/build/FlashForgeUI-Electron
+   pnpm add "@ghosttypes/ff-api@link:../ff-5mp-api-ts"
+   # or: pnpm add "@ghosttypes/ff-api@file:../ff-5mp-api-ts/<file>.tgz"
+   ```
+
+A release must use a published ff-api version, never a `link:` or `file:`. Revert the
+`package.json` and `pnpm-lock.yaml` changes before a release, and do not commit them.
 
 ## Build for Linux
 
@@ -219,8 +219,9 @@ These rules apply when you run the WSL build from a Windows session.
   git checkout -B build-local local/alpha
   ```
 
-- **Build ff-api too.** While the dependency is a `link:`, build `~/build/ff-5mp-api-ts`
-  as in [The ff-api dependency](#the-ff-api-dependency). Fetch its local commits the
+- **Do not build ff-api for a normal build.** `pnpm install` gets the published package.
+  Only if you test a local ff-api checkout, build `~/build/ff-5mp-api-ts` as in
+  [The ff-api dependency](#the-ff-api-dependency), and fetch its local commits the
   same way.
 - **If WSL hangs after Docker Desktop stops** (`HCS_E_CONNECTION_TIMEOUT`), run
   `wsl --shutdown` and try again.
@@ -233,18 +234,12 @@ set -euo pipefail
 source ~/.nvm/nvm.sh
 export PATH="$HOME/.local/bin:$PATH"
 
-cd ~/build/ff-5mp-api-ts
-git fetch local && git checkout -B build-local local/main
-pnpm install --frozen-lockfile && pnpm run build
-
 cd ~/build/FlashForgeUI-Electron
 git fetch local && git checkout -B build-local local/alpha
 pnpm install --frozen-lockfile
 pnpm run build:linux
 pnpm run build:mac:linux
 ```
-
-Change `local/main` to the branch that holds the ff-api commits you need.
 
 ## Troubleshooting
 
@@ -254,6 +249,6 @@ Change `local/main` to the branch that holds the ff-api commits you need.
 | The deb build fails | Install `fakeroot` |
 | `missing tool: rcodesign` | Put `rcodesign` in `~/.local/bin`, and add that folder to `PATH` |
 | `pnpm` or `node` not found in a WSL script | Source `~/.nvm/nvm.sh` at the top of the script |
-| `Cannot find module '@ghosttypes/ff-api'` | Build the sibling `ff-5mp-api-ts` clone |
+| `Cannot find module '@ghosttypes/ff-api'` | Run `pnpm install --frozen-lockfile`. If `package.json` has a `link:` to ff-api, build the sibling `ff-5mp-api-ts` clone |
 | The build is very slow, or symlink errors | Move the clone out of `/mnt/c` into `~/build/` |
 | A macOS zip is about 340 MB | It is the electron-builder zip. Use the files in `dist/mac-release/` |
