@@ -23,7 +23,7 @@ Setup, printer pairing, camera configuration, and walkthroughs of every feature.
 
 | Get Started | |
 | --- | --- |
-| **[Download Stable](https://gitlab.com/parallel-7/FlashForgeUI-Electron/-/releases/permalink/latest)** | Recommended for most users |
+| **[Download Stable](https://gitlab.com/parallel-7/FlashForgeUI-Electron/-/releases/v1.0.6)** | Recommended for most users |
 | **[Download Latest Alpha](https://gitlab.com/parallel-7/FlashForgeUI-Electron/-/releases)** | Newest features, may be rough around the edges |
 | **[User Guide & Wiki](https://gitlab.com/parallel-7/FlashForgeUI-Electron/-/wikis/home)** | Setup, pairing, and feature walkthroughs |
 
@@ -102,7 +102,7 @@ The SSH-based tools (file manager, calibration assistant, remote reboot) current
 
 | Step | Instructions |
 | --- | --- |
-| **1. Download** | Grab the [latest release](https://gitlab.com/parallel-7/FlashForgeUI-Electron/-/releases/permalink/latest) for your platform |
+| **1. Download** | Grab the [latest release](https://gitlab.com/parallel-7/FlashForgeUI-Electron/-/releases/v1.0.6) for your platform |
 | **2. Install** | **Windows:** run the `.exe` installer<br>**macOS:** open the `.dmg` and drag to Applications<br>**Linux:** install the `.deb` or `.rpm`, or run the `.AppImage` directly &mdash; on Ubuntu 24.04+ prefer the `.deb`, see [Linux Notes](https://gitlab.com/parallel-7/FlashForgeUI-Electron/-/wikis/Auto-Start#sandbox--apparmor-on-ubuntu-2404) |
 | **3. Connect** | Launch the app, use auto-discovery or enter your printer's IP, and add the [pairing code](https://gitlab.com/parallel-7/FlashForgeUI-Electron/-/wikis/1.-Pairing-your-printer) if prompted |
 | **4. Configure** | Optional: set up [remote access](https://gitlab.com/parallel-7/FlashForgeUI-Electron/-/wikis/3.-WebUI-Setup), [Discord alerts](https://gitlab.com/parallel-7/FlashForgeUI-Electron/-/wikis/Notifications), [Spoolman](https://gitlab.com/parallel-7/FlashForgeUI-Electron/-/wikis/5.-Spoolman-Integration), and [custom cameras](https://gitlab.com/parallel-7/FlashForgeUI-Electron/-/wikis/4.-Custom-Camera-Setup) |
